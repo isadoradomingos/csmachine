@@ -14,6 +14,7 @@ type ClienteCarteira = {
 type ItemFila = {
   id: string;
   marca: string;
+  bandeira: string | null;
   banda: string;      // banda do health score (ou "N/A")
   score: number | null;
   percepcao: Percepcao;
@@ -132,6 +133,7 @@ export function FilaPriorizacao({ clientes, onAbrirCliente, onContarCriticos }: 
       return {
         id: c.id,
         marca: c.marca,
+        bandeira: c.bandeira,
         banda,
         score,
         percepcao,
@@ -202,7 +204,9 @@ export function FilaPriorizacao({ clientes, onAbrirCliente, onContarCriticos }: 
                     <span className="text-xs text-gray-300 w-5 shrink-0 tabular-nums">{idx + 1}</span>
                     <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: cor }} />
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-900 truncate">{item.marca}</p>
+                      <p className="text-sm font-medium text-gray-900 truncate">
+                        {item.marca}{item.bandeira ? <span className="text-gray-400 font-normal"> - {item.bandeira}</span> : ""}
+                      </p>
                       <div className="flex items-center gap-2 flex-wrap mt-0.5">
                         <span className="text-xs" style={{ color: cor }}>
                           {item.score !== null ? `${Math.round(item.score)} · ` : ""}{ROTULO_BANDA[item.banda]}

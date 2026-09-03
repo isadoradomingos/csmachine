@@ -89,7 +89,9 @@ export default function BuscaClientes() {
                 className="w-full text-left px-4 py-3 hover:bg-slate-100 transition-colors flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">{c.marca}</p>
+                  <p className="text-sm font-medium text-gray-900 truncate">
+                    {c.marca}{c.bandeira ? <span className="text-gray-400 font-normal"> - {c.bandeira}</span> : ""}
+                  </p>
                   <p className="text-xs text-gray-400 truncate">
                     {[operacaoLabel(c.operacao), c.cluster, c.plano].filter(Boolean).join(" · ") || "—"}
                     {c.status && c.status !== "ativo" ? ` · ${c.status}` : ""}
