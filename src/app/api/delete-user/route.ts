@@ -1,12 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+import { supabaseAdmin, exigirAdmin } from "@/lib/adminApi";
 
 export async function POST(request: Request) {
+  const negado = await exigirAdmin(request);
+  if (negado) return negado;
+
   try {
     const { user_id } = await request.json();
 

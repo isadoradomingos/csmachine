@@ -35,9 +35,10 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    // Fallback: caso o SDK já tenha detectado a sessão sozinho (ex: link com ?code=...).
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") {
+    // Fallback: caso o SDK já tenha detectado a sessão sozinho (ex: link com ?code=...),
+    // ou a pessoa já esteja logada e veio pelo menu "Trocar senha" (INITIAL_SESSION com sessão).
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN" || (event === "INITIAL_SESSION" && session)) {
         setReady(true);
       }
     });

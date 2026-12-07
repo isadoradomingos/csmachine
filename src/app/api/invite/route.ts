@@ -1,44 +1,102 @@
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import type { User } from "@supabase/supabase-js";
+import { supabaseAdmin, exigirAdmin, gerarSenhaProvisoria, ehLimiteDeEmail } from "@/lib/adminApi";
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+// Procura um usuário do Auth pelo e-mail (a equipe é pequena, então uma página basta).
+async function buscarPorEmail(email: string): Promise<User | null> {
+  const { data } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  return data?.users.find(u => u.email?.toLowerCase() === email.toLowerCase()) ?? null;
+}
 
 export async function POST(request: Request) {
+  const negado = await exigirAdmin(request);
+  if (negado) return negado;
+
   try {
-    const { email, full_name, role, monthly_goal } = await request.json();
+    const { email: emailBruto, full_name, role, monthly_goal, modo } = await request.json();
+    const email = String(emailBruto ?? "").trim();
 
     if (!email || !full_name || !role) {
       return NextResponse.json({ error: "Campos obrigatórios faltando" }, { status: 400 });
     }
 
-    // Convidar usuário via Supabase Auth
-    const { data, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
-      data: { full_name },
-    });
+    let userId: string;
+    let senhaProvisoria: string | null = null;
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (modo === "senha") {
+      // Cria a conta já confirmada, com senha provisória, sem mandar e-mail nenhum.
+      senhaProvisoria = gerarSenhaProvisoria();
+      const { data, error } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        password: senhaProvisoria,
+        email_confirm: true,
+        user_metadata: { full_name },
+      });
+
+      if (error) {
+        // Pode ser que um convite anterior tenha criado a conta e o e-mail não chegou.
+        // Só reaproveitamos se a pessoa nunca entrou no sistema.
+        const existente = await buscarPorEmail(email);
+        if (!existente) {
+          return NextResponse.json({ error: error.message }, { status: 400 });
+        }
+        if (existente.last_sign_in_at) {
+          return NextResponse.json(
+            { error: "Já existe um usuário com esse e-mail que já usa o sistema. Edite-o na lista de usuários." },
+            { status: 400 }
+          );
+        }
+        const { error: erroUpdate } = await supabaseAdmin.auth.admin.updateUserById(existente.id, {
+          password: senhaProvisoria,
+          email_confirm: true,
+          user_metadata: { full_name },
+        });
+        if (erroUpdate) {
+          return NextResponse.json({ error: erroUpdate.message }, { status: 400 });
+        }
+        userId = existente.id;
+      } else {
+        userId = data.user.id;
+      }
+    } else {
+      // Convite por e-mail (fluxo original).
+      const { data, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+        data: { full_name },
+      });
+
+      if (error) {
+        if (ehLimiteDeEmail(error)) {
+          return NextResponse.json(
+            {
+              error: "O limite de e-mails por hora foi atingido. Você pode criar o acesso com senha provisória, sem e-mail.",
+              limite_email: true,
+            },
+            { status: 429 }
+          );
+        }
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      userId = data.user.id;
     }
 
-    const userId = data.user.id;
-
-    // Criar profile
-    await supabaseAdmin.from("profiles").upsert({
+    // Perfil
+    const { error: erroPerfil } = await supabaseAdmin.from("profiles").upsert({
       id: userId,
       full_name,
       monthly_goal: monthly_goal ?? 49,
     });
+    if (erroPerfil) {
+      return NextResponse.json({ error: `Conta criada, mas falhou ao salvar o perfil: ${erroPerfil.message}` }, { status: 500 });
+    }
 
-    // Criar role
-    await supabaseAdmin.from("user_roles").insert({
-      user_id: userId,
-      role,
-    });
+    // Papel (apaga antes para não duplicar caso a conta já existisse)
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", userId);
+    const { error: erroRole } = await supabaseAdmin.from("user_roles").insert({ user_id: userId, role });
+    if (erroRole) {
+      return NextResponse.json({ error: `Conta criada, mas falhou ao salvar o perfil de acesso: ${erroRole.message}` }, { status: 500 });
+    }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, senha_provisoria: senhaProvisoria });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro inesperado";
     return NextResponse.json({ error: message }, { status: 500 });

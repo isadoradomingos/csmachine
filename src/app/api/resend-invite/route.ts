@@ -1,12 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+import { supabaseAdmin, exigirAdmin, ehLimiteDeEmail } from "@/lib/adminApi";
 
 export async function POST(request: Request) {
+  const negado = await exigirAdmin(request);
+  if (negado) return negado;
+
   try {
     const { user_id } = await request.json();
 
@@ -31,6 +29,12 @@ export async function POST(request: Request) {
       : await supabaseAdmin.auth.admin.inviteUserByEmail(email);
 
     if (error) {
+      if (ehLimiteDeEmail(error)) {
+        return NextResponse.json(
+          { error: "O limite de e-mails por hora foi atingido. Use \"Gerar senha provisória\" ou tente de novo mais tarde." },
+          { status: 429 }
+        );
+      }
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
