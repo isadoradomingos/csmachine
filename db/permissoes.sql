@@ -24,7 +24,7 @@ alter table client_contacts alter column user_id set default auth.uid();
 -- 3) Funções de apoio ---------------------------------------------------
 create or replace function public.eh_admin() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from user_roles where user_id = auth.uid() and role in ('admin', 'csm_admin'))
+  select exists (select 1 from user_roles where user_id = auth.uid() and role = 'admin')
 $$;
 
 create or replace function public.nivel_acesso() returns text
@@ -32,7 +32,7 @@ language sql stable security definer set search_path = public as $$
   select case
     when auth.uid() is null then 'consulta'
     when exists (select 1 from profiles where id = auth.uid() and ativo = false) then 'consulta'
-    when exists (select 1 from user_roles where user_id = auth.uid() and role in ('admin', 'csm', 'csm_admin')) then 'edicao'
+    when exists (select 1 from user_roles where user_id = auth.uid() and role in ('admin', 'csm')) then 'edicao'
     else coalesce(
       (select a.permissao from profiles p join areas a on a.id = p.area_id where p.id = auth.uid()),
       'consulta')
