@@ -325,7 +325,7 @@ function DashboardInner() {
       <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MenuLateral />
-          <Image src="/machine-logo.png" alt="CRM Gaudium" width={32} height={32} className="h-8 w-8 object-contain" />
+          <Image src="/gaudium-logo.png" alt="CRM Gaudium" width={32} height={32} className="h-8 w-8 object-contain" />
           <span className="text-lg font-semibold text-gray-900">CRM Gaudium</span>
         </div>
         <div className="flex items-center gap-4">

@@ -104,7 +104,7 @@ export default function ResetPasswordPage() {
 
           {/* Logo */}
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 32 }}>
-            <Image src="/machine-logo.png" alt="CRM Gaudium" width={32} height={32} style={{ objectFit: "contain" }} />
+            <Image src="/gaudium-logo.png" alt="CRM Gaudium" width={32} height={32} style={{ objectFit: "contain" }} />
             <span style={{ fontSize: 16, fontWeight: 700, color: "#111" }}>CRM Gaudium</span>
           </div>
 

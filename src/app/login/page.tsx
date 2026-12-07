@@ -397,7 +397,7 @@ export default function LoginPage() {
           </svg>
 
           <div className="lr-logo">
-            <Image src="/machine-logo.png" alt="CRM Gaudium" width={36} height={36} className="lr-logo-icon" />
+            <Image src="/gaudium-logo.png" alt="CRM Gaudium" width={36} height={36} className="lr-logo-icon" />
             <span className="lr-logo-name">CRM Gaudium</span>
           </div>
 
@@ -420,7 +420,7 @@ export default function LoginPage() {
         {/* ── RIGHT ── */}
         <div className="lr-right">
           <div className="lr-form-logo">
-            <Image src="/machine-logo.png" alt="CRM Gaudium" width={32} height={32} style={{objectFit:"contain"}} />
+            <Image src="/gaudium-logo.png" alt="CRM Gaudium" width={32} height={32} style={{objectFit:"contain"}} />
             <span style={{fontSize:16,fontWeight:700,color:"#111"}}>CRM Gaudium</span>
           </div>
 

@@ -12,8 +12,8 @@ export const metadata: Metadata = {
   title: "CRM Gaudium",
   description: "CRM interno Gaudium",
   icons: {
-    icon: "/machine-logo.png",
-    apple: "/machine-logo.png",
+    icon: "/gaudium-logo.png",
+    apple: "/gaudium-logo.png",
   },
 };
 
