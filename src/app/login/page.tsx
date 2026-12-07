@@ -397,15 +397,15 @@ export default function LoginPage() {
           </svg>
 
           <div className="lr-logo">
-            <Image src="/machine-logo.png" alt="Machine" width={36} height={36} className="lr-logo-icon" />
-            <span className="lr-logo-name">Machine</span>
+            <Image src="/machine-logo.png" alt="CRM Gaudium" width={36} height={36} className="lr-logo-icon" />
+            <span className="lr-logo-name">CRM Gaudium</span>
           </div>
 
           <div className="lr-hero">
             <p className="lr-eyebrow">Portal interno</p>
             <h1 className="lr-headline">
               CRM<br/>
-              <span className="accent-r">Ma</span><span className="accent-y">chi</span><span className="accent-b">ne</span>
+              <span className="accent-r">Gau</span><span className="accent-y">di</span><span className="accent-b">um</span>
             </h1>
             <p className="lr-desc">
               Sua central de gestão de clientes.
@@ -413,15 +413,15 @@ export default function LoginPage() {
           </div>
 
           <p style={{fontSize:12,color:"rgba(255,255,255,0.2)",position:"relative",zIndex:2}}>
-            Machine · Acesso restrito © {new Date().getFullYear()} 
+            CRM Gaudium · Acesso restrito © {new Date().getFullYear()} 
           </p>
         </div>
 
         {/* ── RIGHT ── */}
         <div className="lr-right">
           <div className="lr-form-logo">
-            <Image src="/machine-logo.png" alt="Machine" width={32} height={32} style={{objectFit:"contain"}} />
-            <span style={{fontSize:16,fontWeight:700,color:"#111"}}>Machine</span>
+            <Image src="/machine-logo.png" alt="CRM Gaudium" width={32} height={32} style={{objectFit:"contain"}} />
+            <span style={{fontSize:16,fontWeight:700,color:"#111"}}>CRM Gaudium</span>
           </div>
 
           {mounted && (
@@ -516,7 +516,7 @@ export default function LoginPage() {
               )}
 
               <div className="lr-fade lr-footer">
-                Machine · Acesso restrito © {new Date().getFullYear()}
+                CRM Gaudium · Acesso restrito © {new Date().getFullYear()}
               </div>
             </>
           )}

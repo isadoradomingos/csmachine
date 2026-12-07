@@ -1,4 +1,4 @@
-// Tipos centrais do CS Machine — espelham as tabelas do Supabase usadas no app.
+// Tipos centrais do CRM Gaudium — espelham as tabelas do Supabase usadas no app.
 
 export type Profile = {
   id: string;
