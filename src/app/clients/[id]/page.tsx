@@ -2,12 +2,12 @@
 
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
-import Image from "next/image";
 import type { Client } from "@/lib/types";
 import { operacaoLabel } from "@/lib/labels";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 import MenuLateral from "@/components/MenuLateral";
+import LogoInicio from "@/components/LogoInicio";
 import { usePermissao } from "@/lib/usePermissao";
 import { useTiposContato } from "@/lib/tiposContato";
 
@@ -644,8 +644,7 @@ export default function ClientPage() {
       <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MenuLateral />
-          <Image src="/gaudium-logo.png" alt="CRM Gaudium" width={32} height={32} className="h-8 w-8 object-contain" />
-          <span className="text-lg font-semibold text-gray-900">CRM Gaudium</span>
+          <LogoInicio />
         </div>
         <button onClick={() => router.back()} className="text-sm text-gray-500 hover:text-gray-700">← Voltar</button>
       </header>

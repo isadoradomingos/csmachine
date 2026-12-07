@@ -4,7 +4,7 @@ import { useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import LogoInicio from "@/components/LogoInicio";
 
 const REQUIRED_FIELDS = ["bandeira", "marca", "csm"];
 
@@ -427,8 +427,7 @@ export default function ImportarPage() {
     <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
       <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Image src="/gaudium-logo.png" alt="CRM Gaudium" width={32} height={32} className="h-8 w-8 object-contain" />
-          <span className="text-lg font-semibold text-gray-900">CRM Gaudium</span>
+          <LogoInicio />
         </div>
         <button onClick={() => router.back()} className="text-sm text-gray-500 hover:text-gray-700">← Voltar</button>
       </header>

@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback, useRef, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
-import Image from "next/image";
 import type { Profile, Client } from "@/lib/types";
 import { operacaoLabel } from "@/lib/labels";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,6 +13,7 @@ import ExportarClientes from "@/components/ExportarClientes";
 import { gerarCsvEnvio, baixarCsv } from "@/lib/exportacao";
 import { FilaPriorizacao } from "@/components/FilaPriorizacao";
 import MenuLateral from "@/components/MenuLateral";
+import LogoInicio from "@/components/LogoInicio";
 import ResumoGeral from "@/components/ResumoGeral";
 
 type ConsultoriaCliente = { id: string; marca: string; bandeira: string | null; csm_id: string | null };
@@ -325,8 +325,7 @@ function DashboardInner() {
       <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MenuLateral />
-          <Image src="/gaudium-logo.png" alt="CRM Gaudium" width={32} height={32} className="h-8 w-8 object-contain" />
-          <span className="text-lg font-semibold text-gray-900">CRM Gaudium</span>
+          <LogoInicio aoClicar={() => escolherAba("geral")} />
         </div>
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-600">{profile?.full_name}</span>
