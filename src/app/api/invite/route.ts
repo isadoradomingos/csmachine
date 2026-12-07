@@ -13,10 +13,15 @@ export async function POST(request: Request) {
   if (negado) return negado;
 
   try {
-    const { email: emailBruto, full_name, role, monthly_goal, modo } = await request.json();
+    const { email: emailBruto, full_name, role, roles: rolesBrutos, area_id, monthly_goal, modo } = await request.json();
     const email = String(emailBruto ?? "").trim();
 
-    if (!email || !full_name || !role) {
+    // Papéis de acesso: "csm" = tem carteira de clientes, "admin" = administrador.
+    // Pode ser nenhum (usuário comum de outra área). Aceita o formato antigo (role único).
+    const roles: string[] = (Array.isArray(rolesBrutos) ? rolesBrutos : role ? [role] : [])
+      .filter((r: unknown): r is string => r === "csm" || r === "admin");
+
+    if (!email || !full_name) {
       return NextResponse.json({ error: "Campos obrigatórios faltando" }, { status: 400 });
     }
 
@@ -83,17 +88,22 @@ export async function POST(request: Request) {
     const { error: erroPerfil } = await supabaseAdmin.from("profiles").upsert({
       id: userId,
       full_name,
-      monthly_goal: monthly_goal ?? 49,
+      monthly_goal: roles.includes("csm") ? (monthly_goal ?? 49) : null,
+      ...(area_id ? { area_id } : {}),
     });
     if (erroPerfil) {
       return NextResponse.json({ error: `Conta criada, mas falhou ao salvar o perfil: ${erroPerfil.message}` }, { status: 500 });
     }
 
-    // Papel (apaga antes para não duplicar caso a conta já existisse)
+    // Papéis (apaga antes para não duplicar caso a conta já existisse)
     await supabaseAdmin.from("user_roles").delete().eq("user_id", userId);
-    const { error: erroRole } = await supabaseAdmin.from("user_roles").insert({ user_id: userId, role });
-    if (erroRole) {
-      return NextResponse.json({ error: `Conta criada, mas falhou ao salvar o perfil de acesso: ${erroRole.message}` }, { status: 500 });
+    if (roles.length > 0) {
+      const { error: erroRole } = await supabaseAdmin
+        .from("user_roles")
+        .insert(roles.map(r => ({ user_id: userId, role: r })));
+      if (erroRole) {
+        return NextResponse.json({ error: `Conta criada, mas falhou ao salvar o perfil de acesso: ${erroRole.message}` }, { status: 500 });
+      }
     }
 
     return NextResponse.json({ success: true, senha_provisoria: senhaProvisoria });

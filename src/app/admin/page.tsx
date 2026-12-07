@@ -46,16 +46,50 @@ type User = {
   monthly_goal: number | null;
   roles: string[];
   ativo: boolean;
+  area_id: string | null;
 };
+
+type Area = { id: string; nome: string; grupo: string | null; ordem: number };
+
+// Select de área agrupado como no organograma (grupo null vai para "Outras áreas").
+function SeletorArea({ areas, value, onChange, vazio = "Selecione a área" }: {
+  areas: Area[]; value: string; onChange: (v: string) => void; vazio?: string;
+}) {
+  const grupos: { nome: string; itens: Area[] }[] = [];
+  areas.forEach(a => {
+    const nome = a.grupo ?? "Outras áreas";
+    let g = grupos.find(x => x.nome === nome);
+    if (!g) { g = { nome, itens: [] }; grupos.push(g); }
+    g.itens.push(a);
+  });
+  return (
+    <select value={value} onChange={e => onChange(e.target.value)} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+      <option value="">{vazio}</option>
+      {grupos.map(g => (
+        <optgroup key={g.nome} label={g.nome}>
+          {g.itens.map(a => <option key={a.id} value={a.id}>{a.nome}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+// Monta a lista de papéis a partir das caixinhas de acesso.
+function papeis(carteira: boolean, admin: boolean): string[] {
+  return [...(carteira ? ["csm"] : []), ...(admin ? ["admin"] : [])];
+}
 
 export default function AdminPage() {
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showInvite, setShowInvite] = useState(false);
-  const [inviteForm, setInviteForm] = useState({ full_name: "", email: "", role: "csm", monthly_goal: 49 });
+  const formVazio = { full_name: "", email: "", area_id: "", carteira: true, admin: false, monthly_goal: 49 };
+  const [inviteForm, setInviteForm] = useState(formVazio);
   const [editUser, setEditUser] = useState<User | null>(null);
-  const [editForm, setEditForm] = useState({ full_name: "", email: "", monthly_goal: 49, hasMeta: true, role: "csm" });
+  const [editForm, setEditForm] = useState({ full_name: "", email: "", monthly_goal: 49, hasMeta: true, area_id: "", carteira: true, admin: false });
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [filtroArea, setFiltroArea] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendStatus, setResendStatus] = useState<"idle" | "success" | "error">("idle");
@@ -79,8 +113,11 @@ export default function AdminPage() {
     const isAdmin = (roles ?? []).some((r: UserRole) => r.user_id === user.id && r.role === "admin");
     if (!isAdmin) { router.push("/dashboard"); return; }
 
-    const allUserIds = [...new Set((roles ?? []).map((r: UserRole) => r.user_id))];
-    const { data: profiles } = await supabase.from("profiles").select("*").in("id", allUserIds);
+    // Todos os perfis (inclusive usuários de outras áreas, sem carteira nem admin)
+    const { data: profiles } = await supabase.from("profiles").select("*").order("full_name");
+
+    const { data: listaAreas } = await supabase.from("areas").select("id, nome, grupo, ordem").eq("ativo", true).order("ordem");
+    setAreas((listaAreas as Area[]) ?? []);
 
     const rolesMap: Record<string, string[]> = {};
     (roles ?? []).forEach((r: UserRole) => {
@@ -88,10 +125,11 @@ export default function AdminPage() {
       rolesMap[r.user_id].push(r.role);
     });
 
-    setUsers((profiles ?? []).map((p: { id: string; full_name: string; monthly_goal: number | null; ativo?: boolean }) => ({
+    setUsers((profiles ?? []).map((p: { id: string; full_name: string; monthly_goal: number | null; ativo?: boolean; area_id?: string | null }) => ({
       ...p,
       roles: rolesMap[p.id] ?? [],
       ativo: p.ativo !== false,
+      area_id: p.area_id ?? null,
     })));
 
     setLoading(false);
@@ -109,7 +147,14 @@ export default function AdminPage() {
     setInviteError("");
     setLimiteEmail(false);
 
-    const res = await fetchAdmin("/api/invite", { ...inviteForm, modo });
+    const res = await fetchAdmin("/api/invite", {
+      full_name: inviteForm.full_name,
+      email: inviteForm.email,
+      area_id: inviteForm.area_id || null,
+      roles: papeis(inviteForm.carteira, inviteForm.admin),
+      monthly_goal: inviteForm.monthly_goal,
+      modo,
+    });
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
@@ -123,7 +168,7 @@ export default function AdminPage() {
     setSenhaGerada(data.senha_provisoria ? { senha: data.senha_provisoria, email: inviteForm.email.trim() } : null);
     setInviteStatus("success");
     setInviting(false);
-    setInviteForm({ full_name: "", email: "", role: "csm", monthly_goal: 49 });
+    setInviteForm(formVazio);
     await load();
   }
 
@@ -152,15 +197,14 @@ export default function AdminPage() {
   async function abrirEdicao(u: User) {
     // Busca o email atual via função segura
     const { data: emailData } = await supabase.rpc("get_user_email", { user_id_input: u.id });
-    const roleCombo = u.roles.includes("admin") && u.roles.includes("csm")
-      ? "csm_admin"
-      : u.roles.includes("admin") ? "admin" : "csm";
     setEditForm({
       full_name: u.full_name ?? "",
       email: emailData ?? "",
       monthly_goal: u.monthly_goal ?? 49,
       hasMeta: (u.monthly_goal ?? 0) > 0,
-      role: roleCombo,
+      area_id: u.area_id ?? "",
+      carteira: u.roles.includes("csm"),
+      admin: u.roles.includes("admin"),
     });
     setEditUser(u);
     setResendStatus("idle");
@@ -196,7 +240,8 @@ export default function AdminPage() {
 
     await supabase.from("profiles").update({
       full_name: editForm.full_name,
-      monthly_goal: editForm.hasMeta ? editForm.monthly_goal : null,
+      monthly_goal: editForm.carteira && editForm.hasMeta ? editForm.monthly_goal : null,
+      area_id: editForm.area_id || null,
     }).eq("id", id);
 
     // Atualiza email se mudou
@@ -207,13 +252,9 @@ export default function AdminPage() {
 
     // Atualiza roles
     await supabase.from("user_roles").delete().eq("user_id", id);
-    if (editForm.role === "csm_admin") {
-      await supabase.from("user_roles").insert([
-        { user_id: id, role: "csm" },
-        { user_id: id, role: "admin" },
-      ]);
-    } else {
-      await supabase.from("user_roles").insert({ user_id: id, role: editForm.role });
+    const novosPapeis = papeis(editForm.carteira, editForm.admin);
+    if (novosPapeis.length > 0) {
+      await supabase.from("user_roles").insert(novosPapeis.map(role => ({ user_id: id, role })));
     }
 
     setSavingEdit(false);
@@ -259,7 +300,13 @@ export default function AdminPage() {
     await load();
   }
 
-  const roleLabel = (role: string) => role === "admin" ? "Admin" : "CSM";
+  const roleLabel = (role: string) => role === "admin" ? "Admin" : "Carteira";
+  const nomeArea = (id: string | null) => areas.find(a => a.id === id)?.nome ?? null;
+  const usuariosFiltrados = filtroArea === ""
+    ? users
+    : filtroArea === "sem"
+      ? users.filter(u => !u.area_id)
+      : users.filter(u => u.area_id === filtroArea);
   const roleColor = (role: string) => role === "admin" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700";
 
   if (loading) return (
@@ -354,29 +401,48 @@ export default function AdminPage() {
             <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200/60 flex items-center justify-between">
                 <h3 className="font-medium text-gray-900">Usuários</h3>
+                <div className="flex items-center gap-2">
+                {areas.length > 0 && (
+                  <select
+                    value={filtroArea}
+                    onChange={e => setFiltroArea(e.target.value)}
+                    className="text-sm rounded-lg border border-gray-200 px-2 py-2 text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Todas as áreas</option>
+                    {areas.map(a => <option key={a.id} value={a.id}>{a.nome}</option>)}
+                    <option value="sem">Sem área</option>
+                  </select>
+                )}
                 <button
                   onClick={() => { setShowInvite(true); setInviteStatus("idle"); setInviteError(""); setLimiteEmail(false); setSenhaGerada(null); }}
                   className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
                 >
                   + Adicionar usuário
                 </button>
+                </div>
               </div>
               <ul className="divide-y divide-slate-200/60">
-                {users.map((u) => (
+                {usuariosFiltrados.length === 0 && (
+                  <li className="px-6 py-6 text-sm text-gray-400 text-center">Nenhum usuário nesta área.</li>
+                )}
+                {usuariosFiltrados.map((u) => (
                   <li
                     key={u.id}
                     className={`px-6 py-4 flex items-center justify-between transition-colors ${u.ativo === false ? "bg-slate-50 dark:bg-slate-100 opacity-60" : "hover:bg-slate-100"}`}
                   >
                     <div
-                      onClick={() => router.push(`/dashboard?csm=${u.id}`)}
-                      className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
+                      onClick={() => { if (u.roles.includes("csm")) router.push(`/dashboard?csm=${u.id}`); }}
+                      className={`flex items-center gap-3 flex-1 min-w-0 ${u.roles.includes("csm") ? "cursor-pointer" : ""}`}
                     >
                       <div className={`h-9 w-9 rounded-full flex items-center justify-center text-sm font-semibold shrink-0 ${u.ativo === false ? "bg-gray-200 text-gray-500" : "bg-blue-100 text-blue-700"}`}>
                         {u.full_name?.split(" ").map((n: string) => n[0]).slice(0, 2).join("")}
                       </div>
                       <div>
                         <p className={`font-medium ${u.ativo === false ? "text-gray-400" : "text-gray-900"}`}>{u.full_name}</p>
-                        <div className="flex gap-1.5 mt-0.5">
+                        <div className="flex gap-1.5 mt-0.5 flex-wrap">
+                          {nomeArea(u.area_id) && (
+                            <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600">{nomeArea(u.area_id)}</span>
+                          )}
                           {u.roles.map(r => (
                             <span key={r} className={`text-xs px-2 py-0.5 rounded-full font-medium ${roleColor(r)}`}>{roleLabel(r)}</span>
                           ))}
@@ -393,13 +459,15 @@ export default function AdminPage() {
                       >
                         Editar
                       </button>
-                      <button
-                        onClick={() => router.push(`/dashboard?csm=${u.id}`)}
-                        className="text-xs text-gray-400 hover:text-gray-600"
-                        title="Ver carteira"
-                      >
-                        Ver carteira →
-                      </button>
+                      {u.roles.includes("csm") && (
+                        <button
+                          onClick={() => router.push(`/dashboard?csm=${u.id}`)}
+                          className="text-xs text-gray-400 hover:text-gray-600"
+                          title="Ver carteira"
+                        >
+                          Ver carteira →
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -441,21 +509,31 @@ export default function AdminPage() {
                   <input type="email" value={inviteForm.email} onChange={e => setInviteForm({ ...inviteForm, email: e.target.value })} required className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="usuario@gaudium.com.br" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Perfil</label>
-                  <select value={inviteForm.role} onChange={e => setInviteForm({ ...inviteForm, role: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="csm">CSM</option>
-                    <option value="admin">Admin</option>
-                  </select>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Área</label>
+                  <SeletorArea areas={areas} value={inviteForm.area_id} onChange={v => setInviteForm({ ...inviteForm, area_id: v })} />
                 </div>
-                <div>
-                  <label className="flex items-center gap-2 text-xs font-medium text-gray-600 mb-2 cursor-pointer">
-                    <input type="checkbox" checked={inviteForm.monthly_goal > 0} onChange={e => setInviteForm({ ...inviteForm, monthly_goal: e.target.checked ? 49 : 0 })} className="rounded" />
-                    Possui meta mensal de contatos
+                <div className="space-y-2">
+                  <label className="block text-xs font-medium text-gray-600">Acesso</label>
+                  <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                    <input type="checkbox" checked={inviteForm.carteira} onChange={e => setInviteForm({ ...inviteForm, carteira: e.target.checked })} className="rounded" />
+                    Possui carteira de clientes
                   </label>
-                  {inviteForm.monthly_goal > 0 && (
-                    <input type="number" value={inviteForm.monthly_goal} onChange={e => setInviteForm({ ...inviteForm, monthly_goal: parseInt(e.target.value) })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                  )}
+                  <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                    <input type="checkbox" checked={inviteForm.admin} onChange={e => setInviteForm({ ...inviteForm, admin: e.target.checked })} className="rounded" />
+                    Administrador <span className="text-xs text-gray-400">(gerencia usuários e importações)</span>
+                  </label>
                 </div>
+                {inviteForm.carteira && (
+                  <div>
+                    <label className="flex items-center gap-2 text-xs font-medium text-gray-600 mb-2 cursor-pointer">
+                      <input type="checkbox" checked={inviteForm.monthly_goal > 0} onChange={e => setInviteForm({ ...inviteForm, monthly_goal: e.target.checked ? 49 : 0 })} className="rounded" />
+                      Possui meta mensal de contatos
+                    </label>
+                    {inviteForm.monthly_goal > 0 && (
+                      <input type="number" value={inviteForm.monthly_goal} onChange={e => setInviteForm({ ...inviteForm, monthly_goal: parseInt(e.target.value) })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    )}
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Como enviar o acesso</label>
                   <div className="space-y-1.5">
@@ -541,22 +619,31 @@ export default function AdminPage() {
                 )}
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Perfil</label>
-                <select value={editForm.role} onChange={e => setEditForm({ ...editForm, role: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="csm">CSM</option>
-                  <option value="admin">Admin</option>
-                  <option value="csm_admin">CSM + Admin</option>
-                </select>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Área</label>
+                <SeletorArea areas={areas} value={editForm.area_id} onChange={v => setEditForm({ ...editForm, area_id: v })} />
               </div>
-              <div>
-                <label className="flex items-center gap-2 text-xs font-medium text-gray-600 mb-2 cursor-pointer">
-                  <input type="checkbox" checked={editForm.hasMeta} onChange={e => setEditForm({ ...editForm, hasMeta: e.target.checked })} className="rounded" />
-                  Possui meta mensal de contatos
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-gray-600">Acesso</label>
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="checkbox" checked={editForm.carteira} onChange={e => setEditForm({ ...editForm, carteira: e.target.checked })} className="rounded" />
+                  Possui carteira de clientes
                 </label>
-                {editForm.hasMeta && (
-                  <input type="number" value={editForm.monthly_goal} onChange={e => setEditForm({ ...editForm, monthly_goal: parseInt(e.target.value) })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                )}
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="checkbox" checked={editForm.admin} onChange={e => setEditForm({ ...editForm, admin: e.target.checked })} className="rounded" />
+                  Administrador
+                </label>
               </div>
+              {editForm.carteira && (
+                <div>
+                  <label className="flex items-center gap-2 text-xs font-medium text-gray-600 mb-2 cursor-pointer">
+                    <input type="checkbox" checked={editForm.hasMeta} onChange={e => setEditForm({ ...editForm, hasMeta: e.target.checked })} className="rounded" />
+                    Possui meta mensal de contatos
+                  </label>
+                  {editForm.hasMeta && (
+                    <input type="number" value={editForm.monthly_goal} onChange={e => setEditForm({ ...editForm, monthly_goal: parseInt(e.target.value) })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  )}
+                </div>
+              )}
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setEditUser(null)} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
                 <button type="submit" disabled={savingEdit} className="flex-1 rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50">

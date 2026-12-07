@@ -11,6 +11,7 @@ export default function MenuLateral() {
   const [aberto, setAberto] = useState(false);
   const [nome, setNome] = useState("");
   const [roles, setRoles] = useState<string[]>([]);
+  const [area, setArea] = useState("");
 
   useEffect(() => {
     if (!aberto) return;
@@ -19,8 +20,12 @@ export default function MenuLateral() {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user || !ativo) return;
-      const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
+      const { data: profile } = await supabase.from("profiles").select("full_name, area_id").eq("id", user.id).single();
       if (ativo && profile) setNome(profile.full_name ?? "");
+      if (profile?.area_id) {
+        const { data: area } = await supabase.from("areas").select("nome").eq("id", profile.area_id).single();
+        if (ativo) setArea(area?.nome ?? "");
+      }
       const { data: userRoles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
       if (ativo) setRoles((userRoles ?? []).map((r: { role: string }) => r.role));
     })();
@@ -39,7 +44,7 @@ export default function MenuLateral() {
     router.push("/login");
   }
 
-  const rotuloCargo = (r: string) => (r === "admin" ? "Admin" : r === "csm" ? "CSM" : r);
+  const rotuloCargo = (r: string) => (r === "admin" ? "Admin" : r === "csm" ? "Carteira" : r);
 
   return (
     <>
@@ -76,6 +81,9 @@ export default function MenuLateral() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900 truncate">{nome || "Carregando..."}</p>
                   <div className="flex gap-1 mt-0.5 flex-wrap">
+                    {area && (
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600">{area}</span>
+                    )}
                     {roles.map(r => (
                       <span key={r} className={`text-xs px-2 py-0.5 rounded-full font-medium ${r === "admin" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
                         {rotuloCargo(r)}

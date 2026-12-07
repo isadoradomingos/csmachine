@@ -389,10 +389,14 @@ export default function ClientPage() {
         setCsm(profile);
       }
 
-      // Lista de todos os CSMs (para o dropdown de reatribuição)
+      // Lista de quem tem carteira (papel csm), para o dropdown de reatribuição.
+      // Usuários de outras áreas sem carteira não aparecem.
+      const { data: rolesCarteira } = await supabase.from("user_roles").select("user_id").eq("role", "csm");
+      const idsCarteira = (rolesCarteira ?? []).map((r: { user_id: string }) => r.user_id);
       const { data: todosCsms } = await supabase
         .from("profiles")
         .select("id, full_name")
+        .in("id", idsCarteira)
         .order("full_name");
       if (todosCsms) setCsmsList(todosCsms as { id: string; full_name: string }[]);
 
