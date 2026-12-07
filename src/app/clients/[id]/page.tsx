@@ -8,6 +8,7 @@ import { operacaoLabel } from "@/lib/labels";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 import MenuLateral from "@/components/MenuLateral";
+import { usePermissao } from "@/lib/usePermissao";
 
 type CentralHS = {
   codigo: string | null;
@@ -33,6 +34,7 @@ type Contact = {
   note: string;
   canal: string;
   percepcao?: string | null;
+  user_id?: string | null; // quem registrou (contatos antigos não têm)
 };
 
 type AuditLog = {
@@ -220,6 +222,9 @@ function ContactNote({ note }: { note: string }) {
 
 export default function ClientPage() {
   const router = useRouter();
+  const { podeRegistrar, podeEditar, userId } = usePermissao();
+  // Quem só registra pode mexer apenas nos contatos que ele mesmo registrou.
+  const podeMexerNoContato = (c: Contact) => podeEditar || (podeRegistrar && !!userId && c.user_id === userId);
   const { id } = useParams();
   const searchParams = useSearchParams();
   const contatoAlvo = searchParams.get("contato");
@@ -728,7 +733,7 @@ export default function ClientPage() {
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-medium text-gray-900">Informações</h3>
             {!editandoInfo ? (
-              <button onClick={abrirEdicaoInfo} className="text-xs text-blue-600 hover:text-blue-700 font-medium">Editar</button>
+              podeEditar && <button onClick={abrirEdicaoInfo} className="text-xs text-blue-600 hover:text-blue-700 font-medium">Editar</button>
             ) : (
               <div className="flex items-center gap-2">
                 <button onClick={() => setEditandoInfo(false)} disabled={salvandoInfo} className="text-xs text-gray-500 hover:text-gray-700">Cancelar</button>
@@ -890,6 +895,7 @@ export default function ClientPage() {
               <>
                 <div className="flex items-center justify-between mb-4">
                   <p className="text-sm text-gray-500">{contacts.length} registros</p>
+                  {podeRegistrar && (
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setShowTentativaModal(true)}
@@ -908,6 +914,7 @@ export default function ClientPage() {
                       + Registrar contato
                     </button>
                   </div>
+                  )}
                 </div>
                 {contacts.length === 0 ? (
                   <p className="text-sm text-gray-400">Nenhum contato registrado ainda.</p>
@@ -937,8 +944,12 @@ export default function ClientPage() {
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
                             <span className="text-xs text-gray-400">{new Date(c.date).toLocaleDateString("pt-BR")}</span>
-                            <button onClick={() => openEdit(c)} className="text-xs text-blue-500 hover:text-blue-700">editar</button>
-                            <button onClick={() => handleDelete(c)} className="text-xs text-red-400 hover:text-red-600">excluir</button>
+                            {podeMexerNoContato(c) && (
+                              <>
+                                <button onClick={() => openEdit(c)} className="text-xs text-blue-500 hover:text-blue-700">editar</button>
+                                <button onClick={() => handleDelete(c)} className="text-xs text-red-400 hover:text-red-600">excluir</button>
+                              </>
+                            )}
                           </div>
                         </div>
                         <ContactNote note={c.note} />
@@ -1126,12 +1137,14 @@ export default function ClientPage() {
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-medium text-gray-900">Observações</h3>
             {!editingObservacoes ? (
-              <button
-                onClick={() => setEditingObservacoes(true)}
-                className="text-xs text-blue-500 hover:text-blue-700"
-              >
-                {observacoes ? "Editar" : "Adicionar"}
-              </button>
+              podeEditar && (
+                <button
+                  onClick={() => setEditingObservacoes(true)}
+                  className="text-xs text-blue-500 hover:text-blue-700"
+                >
+                  {observacoes ? "Editar" : "Adicionar"}
+                </button>
+              )
             ) : (
               <div className="flex items-center gap-2">
                 <button

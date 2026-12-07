@@ -12,6 +12,7 @@ import SaudeCarteira from "@/components/SaudeCarteira";
 import RankingCsm from "@/components/RankingCsm";
 import BuscaClientes from "@/components/BuscaClientes";
 import MenuLateral from "@/components/MenuLateral";
+import AreasPermissoes from "@/components/AreasPermissoes";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 
 // Caixa que mostra a senha provisória gerada, com botão de copiar.
@@ -251,10 +252,17 @@ export default function AdminPage() {
     }
 
     // Atualiza roles
-    await supabase.from("user_roles").delete().eq("user_id", id);
+    // Acrescenta primeiro os papéis novos e só depois remove os que saíram:
+    // assim um admin editando o próprio usuário não perde o admin no meio do caminho.
     const novosPapeis = papeis(editForm.carteira, editForm.admin);
-    if (novosPapeis.length > 0) {
-      await supabase.from("user_roles").insert(novosPapeis.map(role => ({ user_id: id, role })));
+    const atuais = editUser.roles;
+    const adicionar = novosPapeis.filter(r => !atuais.includes(r));
+    const remover = atuais.filter(r => !novosPapeis.includes(r));
+    if (adicionar.length > 0) {
+      await supabase.from("user_roles").insert(adicionar.map(role => ({ user_id: id, role })));
+    }
+    if (remover.length > 0) {
+      await supabase.from("user_roles").delete().eq("user_id", id).in("role", remover);
     }
 
     setSavingEdit(false);
@@ -473,6 +481,9 @@ export default function AdminPage() {
                 ))}
               </ul>
             </div>
+
+            {/* Permissões por área */}
+            <AreasPermissoes />
           </div>
         )}
 
