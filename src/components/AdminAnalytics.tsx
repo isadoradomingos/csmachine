@@ -189,7 +189,7 @@ export default function AdminAnalytics() {
     for (;;) {
       const { data, error } = await supabase
         .from("client_contacts")
-        .select("id, date, type, client_id, clients!inner(marca, csm_id)")
+        .select("id, date, type, client_id, clients!inner(marca, csm_id)").eq("conta_cs", true)
         .gte("date", inicioStr)
         .lte("date", fimStr)
         .order("date")

@@ -33,7 +33,7 @@ export default function RankingCsm() {
     for (;;) {
       const { data, error } = await supabase
         .from("client_contacts")
-        .select("type, clients!inner(csm_id)")
+        .select("type, clients!inner(csm_id)").eq("conta_cs", true)
         .gte("date", ymd(inicio))
         .lte("date", ymd(fim))
         .order("date")

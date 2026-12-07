@@ -96,7 +96,7 @@ export function FilaPriorizacao({ clientes, onAbrirCliente, onContarCriticos }: 
     for (;;) {
       const { data, error } = await supabase
         .from("client_contacts")
-        .select("client_id, date, percepcao")
+        .select("client_id, date, percepcao").eq("conta_cs", true)
         .in("client_id", ids)
         .not("percepcao", "is", null)
         .order("date", { ascending: false })

@@ -13,6 +13,7 @@ import RankingCsm from "@/components/RankingCsm";
 import BuscaClientes from "@/components/BuscaClientes";
 import MenuLateral from "@/components/MenuLateral";
 import AreasPermissoes from "@/components/AreasPermissoes";
+import GerenciarTiposContato from "@/components/GerenciarTiposContato";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 
 // Caixa que mostra a senha provisória gerada, com botão de copiar.
@@ -484,6 +485,9 @@ export default function AdminPage() {
 
             {/* Permissões por área */}
             <AreasPermissoes />
+
+            {/* Tipos de contato por área */}
+            <GerenciarTiposContato />
           </div>
         )}
 

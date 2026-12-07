@@ -134,7 +134,7 @@ function DashboardInner() {
     startOfMonth.setDate(1);
     const { data: consultoriasDoMes } = await supabase
       .from("client_contacts")
-      .select("client_id, date, type, clients!inner(id, marca, bandeira, csm_id)")
+      .select("client_id, date, type, clients!inner(id, marca, bandeira, csm_id)").eq("conta_cs", true)
       .neq("type", "tentativa")
       .eq("clients.csm_id", targetId)
       .gte("date", startOfMonth.toISOString().split("T")[0])
@@ -147,7 +147,7 @@ function DashboardInner() {
 
     const { data: tentativas } = await supabase
       .from("client_contacts")
-      .select("client_id")
+      .select("client_id").eq("conta_cs", true)
       .eq("type", "tentativa")
       .gte("date", thirtyDaysAgo.toISOString().split("T")[0]);
 
@@ -159,7 +159,7 @@ function DashboardInner() {
 
     const { data: consultorias } = await supabase
       .from("client_contacts")
-      .select("client_id")
+      .select("client_id").eq("conta_cs", true)
       .neq("type", "tentativa")
       .gte("date", thirtyDaysAgo.toISOString().split("T")[0]);
 
@@ -168,7 +168,7 @@ function DashboardInner() {
 
     const { data: todosContatos } = await supabase
       .from("client_contacts")
-      .select("client_id");
+      .select("client_id").eq("conta_cs", true);
 
     const comHistorico = new Set((todosContatos ?? []).map((c: { client_id: string }) => c.client_id));
     const semHistorico = new Set((clients ?? []).map((c: Client) => c.id).filter((id: string) => !comHistorico.has(id)));
@@ -177,7 +177,7 @@ function DashboardInner() {
     // Calcular clientes com 3+ tentativas de contato sem retorno
     const { data: allContacts } = await supabase
       .from("client_contacts")
-      .select("client_id, date, type")
+      .select("client_id, date, type").eq("conta_cs", true)
       .in("client_id", (clients ?? []).map((c: Client) => c.id))
       .order("date", { ascending: false });
 
@@ -237,7 +237,7 @@ function DashboardInner() {
       let pf = 0;
       for (;;) {
         const { data, error } = await supabase.from("client_contacts")
-          .select("client_id, date, percepcao")
+          .select("client_id, date, percepcao").eq("conta_cs", true)
           .in("client_id", ids)
           .not("percepcao", "is", null)
           .order("date", { ascending: false })

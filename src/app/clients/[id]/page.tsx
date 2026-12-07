@@ -9,6 +9,7 @@ import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 import MenuLateral from "@/components/MenuLateral";
 import { usePermissao } from "@/lib/usePermissao";
+import { useTiposContato } from "@/lib/tiposContato";
 
 type CentralHS = {
   codigo: string | null;
@@ -30,7 +31,7 @@ type CentralHS = {
 type Contact = {
   id: string;
   date: string;
-  type: "tentativa" | "adoption" | "scale" | "health_score" | "consultoria_apoio" | "outros";
+  type: string;
   note: string;
   canal: string;
   percepcao?: string | null;
@@ -254,6 +255,9 @@ export default function ClientPage() {
   const [centralExpandida, setCentralExpandida] = useState<string | null>(null);
   const [healthCarregando, setHealthCarregando] = useState(true);
   const [auditLimit, setAuditLimit] = useState(10);
+  const { rotulo: rotuloTipo, cor: corTipoContato, opcoes: opcoesTipo } = useTiposContato();
+  const tipoPadrao = opcoesTipo[0]?.chave ?? "adoption";
+  const [autores, setAutores] = useState<Record<string, { nome: string; area: string | null }>>({});
   const [form, setForm] = useState<{ type: string; date: string; note: string; canal: string; percepcao: Percepcao }>({ type: "adoption", date: new Date().toISOString().split("T")[0], note: "", canal: "whatsapp", percepcao: null });
   const [showTentativaModal, setShowTentativaModal] = useState(false);
   const [tentativaForm, setTentativaForm] = useState<{ date: string; canal: string; note: string; percepcao: Percepcao }>({ date: new Date().toISOString().split("T")[0], canal: "whatsapp", note: "", percepcao: null });
@@ -266,6 +270,20 @@ export default function ClientPage() {
       .eq("client_id", id)
       .order("date", { ascending: false });
     setContacts(data ?? []);
+
+    // Quem registrou cada contato (nome + área), para a linha do tempo compartilhada
+    const ids = [...new Set((data ?? []).map((c: Contact) => c.user_id).filter((x): x is string => !!x))];
+    if (ids.length > 0) {
+      const { data: perfis } = await supabase.from("profiles").select("id, full_name, area_id").in("id", ids);
+      const areaIds = [...new Set((perfis ?? []).map((p: { area_id: string | null }) => p.area_id).filter((x): x is string => !!x))];
+      const { data: areasData } = areaIds.length > 0
+        ? await supabase.from("areas").select("id, nome").in("id", areaIds)
+        : { data: [] as { id: string; nome: string }[] };
+      const nomeArea = Object.fromEntries((areasData ?? []).map((a: { id: string; nome: string }) => [a.id, a.nome]));
+      setAutores(Object.fromEntries((perfis ?? []).map((p: { id: string; full_name: string; area_id: string | null }) => [
+        p.id, { nome: p.full_name?.split(" ")[0] ?? "—", area: p.area_id ? nomeArea[p.area_id] ?? null : null },
+      ])));
+    }
   }
 
   async function loadAudit() {
@@ -551,34 +569,13 @@ export default function ClientPage() {
         percepcao: form.percepcao,
       });
 
-      const typeLabels: Record<string, string> = {
-        adoption: "Adoption",
-        scale: "Scale",
-        health_score: "Health Score",
-        consultoria_apoio: "Consultoria/Apoio",
-        tentativa: "Tentativa de contato",
-        outros: "Outros",
-        // fallback para dados antigos não migrados
-        efetivo: "Outros",
-        consultoria_produto: "Consultoria/Apoio",
-      };
-
-      await logAudit("registrou", "Contato", "Tipo", undefined, typeLabels[form.type]);
-
-      const { data: clientData } = await supabase
-        .from("clients")
-        .select("last_contact")
-        .eq("id", id)
-        .single();
-
-      if (!clientData?.last_contact || form.date > clientData.last_contact) {
-        await supabase.from("clients").update({ last_contact: form.date }).eq("id", id);
-      }
+      await logAudit("registrou", "Contato", "Tipo", undefined, rotuloTipo(form.type));
+      // O "último contato" do cliente é atualizado pelo banco (só com contatos do CS).
     }
 
     await loadContacts();
     await loadAudit();
-    setForm({ type: "adoption", date: new Date().toISOString().split("T")[0], note: "", canal: "whatsapp", percepcao: null });
+    setForm({ type: tipoPadrao, date: new Date().toISOString().split("T")[0], note: "", canal: "whatsapp", percepcao: null });
     setEditingContact(null);
     setShowModal(false);
     setSaving(false);
@@ -588,17 +585,7 @@ export default function ClientPage() {
     if (!confirm("Tem certeza que deseja excluir este registro?")) return;
     await logAudit("excluiu", "Contato", "Data", contact.date, undefined);
     await supabase.from("client_contacts").delete().eq("id", contact.id);
-
-    // Recalcular last_contact com o contato mais recente restante
-    const { data: remaining } = await supabase
-      .from("client_contacts")
-      .select("date")
-      .eq("client_id", id)
-      .order("date", { ascending: false })
-      .limit(1);
-
-    const newLastContact = remaining && remaining.length > 0 ? remaining[0].date : null;
-    await supabase.from("clients").update({ last_contact: newLastContact }).eq("id", id);
+    // O banco recalcula o "último contato" do cliente.
 
     await loadContacts();
     await loadAudit();
@@ -609,30 +596,6 @@ export default function ClientPage() {
     setForm({ type: contact.type, date: contact.date, note: contact.note, canal: contact.canal ?? "whatsapp", percepcao: (contact.percepcao as Percepcao) ?? null });
     setShowModal(true);
   }
-
-  const typeLabel: Record<string, string> = {
-    tentativa: "Tentativa de contato",
-    adoption: "Adoption",
-    scale: "Scale",
-    health_score: "Health Score",
-    consultoria_apoio: "Consultoria/Apoio",
-    outros: "Outros",
-    // fallback para dados antigos não migrados
-    efetivo: "Outros",
-    consultoria_produto: "Consultoria/Apoio",
-  };
-
-  const typeColor: Record<string, string> = {
-    tentativa: "bg-red-100 text-red-700",
-    adoption: "bg-blue-100 text-blue-700",
-    scale: "bg-indigo-100 text-indigo-700",
-    health_score: "bg-emerald-100 text-emerald-700",
-    consultoria_apoio: "bg-purple-100 text-purple-700",
-    outros: "bg-slate-100 text-slate-700",
-    // fallback para dados antigos não migrados
-    efetivo: "bg-slate-100 text-slate-700",
-    consultoria_produto: "bg-purple-100 text-purple-700",
-  };
 
   const canalLabel: Record<string, string> = {
     whatsapp: "WhatsApp",
@@ -908,7 +871,7 @@ export default function ClientPage() {
                       Registrar tentativa de contato
                     </button>
                     <button
-                      onClick={() => { setEditingContact(null); setForm({ type: "adoption", date: new Date().toISOString().split("T")[0], note: "", canal: "whatsapp", percepcao: null }); setShowModal(true); }}
+                      onClick={() => { setEditingContact(null); setForm({ type: tipoPadrao, date: new Date().toISOString().split("T")[0], note: "", canal: "whatsapp", percepcao: null }); setShowModal(true); }}
                       className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors"
                     >
                       + Registrar contato
@@ -932,9 +895,17 @@ export default function ClientPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${typeColor[c.type]}`}>
-                              {typeLabel[c.type]}
+                            <span
+                              className="text-xs px-2 py-0.5 rounded-full font-medium"
+                              style={{ backgroundColor: corTipoContato(c.type) + "22", color: corTipoContato(c.type) }}
+                            >
+                              {rotuloTipo(c.type)}
                             </span>
+                            {c.user_id && autores[c.user_id] && (
+                              <span className="text-xs text-gray-400">
+                                por {autores[c.user_id].nome}{autores[c.user_id].area ? ` · ${autores[c.user_id].area}` : ""}
+                              </span>
+                            )}
                             {c.canal && (
                               <span className="text-xs text-gray-400 bg-white border border-gray-200 px-2 py-0.5 rounded-full">
                                 {canalLabel[c.canal] ?? c.canal}
@@ -1225,11 +1196,11 @@ export default function ClientPage() {
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Tipo</label>
                 <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="adoption">Adoption</option>
-                  <option value="scale">Scale</option>
-                  <option value="health_score">Health Score</option>
-                  <option value="consultoria_apoio">Consultoria/Apoio</option>
-                  <option value="outros">Outros</option>
+                  {opcoesTipo.map(o => <option key={o.chave} value={o.chave}>{o.rotulo}</option>)}
+                  {/* ao editar um contato de tipo que não está na lista (outra área, tipo desativado) */}
+                  {form.type && !opcoesTipo.some(o => o.chave === form.type) && (
+                    <option value={form.type}>{rotuloTipo(form.type)}</option>
+                  )}
                 </select>
               </div>
               <div>
