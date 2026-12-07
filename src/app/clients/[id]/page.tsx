@@ -677,7 +677,7 @@ export default function ClientPage() {
         <div className="flex items-center gap-2">
           <MenuLateral />
           <Image src="/machine-logo.png" alt="Machine" width={32} height={32} className="h-8 w-8 object-contain" />
-          <span className="text-lg font-semibold text-gray-900">Machine <span className="font-normal text-gray-400">· Customer Success</span></span>
+          <span className="text-lg font-semibold text-gray-900">Machine <span className="font-normal text-gray-400">· CRM</span></span>
         </div>
         <button onClick={() => router.back()} className="text-sm text-gray-500 hover:text-gray-700">← Voltar</button>
       </header>

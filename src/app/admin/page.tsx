@@ -321,7 +321,7 @@ export default function AdminPage() {
         <div className="flex items-center gap-2">
           <MenuLateral />
           <Image src="/machine-logo.png" alt="Machine" width={32} height={32} className="h-8 w-8 object-contain" />
-          <span className="text-lg font-semibold text-gray-900">Machine <span className="font-normal text-gray-400">· Customer Success</span></span>
+          <span className="text-lg font-semibold text-gray-900">Machine <span className="font-normal text-gray-400">· CRM</span></span>
         </div>
       </header>
 

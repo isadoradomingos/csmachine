@@ -54,22 +54,9 @@ export default function LoginPage() {
       return;
     }
 
-    const { data: { user } } = await supabase.auth.getUser();
-    const { data: roles } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user!.id);
-
-    // Quem tem carteira (é CSM, inclusive CSM+admin) vai para o dashboard.
-    // Quem é SÓ admin (sem carteira) vai direto para o Painel de Gestão.
-    const listaRoles = (roles ?? []).map((r: { role: string }) => r.role);
-    const ehCsm = listaRoles.some(r => r === "csm" || r === "csm_admin");
-
-    if (ehCsm) {
-      router.push("/dashboard");
-    } else {
-      router.push("/admin");
-    }
+    // Todo mundo começa no painel geral; quem tem carteira vê a aba "Minha carteira" lá.
+    // Admins chegam ao Painel de Gestão pelo menu lateral.
+    router.push("/dashboard");
   }
 
   return (
@@ -417,7 +404,7 @@ export default function LoginPage() {
           <div className="lr-hero">
             <p className="lr-eyebrow">Portal interno</p>
             <h1 className="lr-headline">
-              Customer Success<br/>
+              CRM<br/>
               <span className="accent-r">Ma</span><span className="accent-y">chi</span><span className="accent-b">ne</span>
             </h1>
             <p className="lr-desc">

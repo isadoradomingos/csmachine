@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, Suspense } from "react";
+import { useEffect, useState, useCallback, useRef, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 import Image from "next/image";
 import type { Profile, Client } from "@/lib/types";
@@ -14,6 +14,7 @@ import ExportarClientes from "@/components/ExportarClientes";
 import { gerarCsvEnvio, baixarCsv } from "@/lib/exportacao";
 import { FilaPriorizacao } from "@/components/FilaPriorizacao";
 import MenuLateral from "@/components/MenuLateral";
+import ResumoGeral from "@/components/ResumoGeral";
 
 type ConsultoriaCliente = { id: string; marca: string; bandeira: string | null; csm_id: string | null };
 type ConsultoriaMes = { client_id: string; date: string; clients: ConsultoriaCliente | ConsultoriaCliente[] | null };
@@ -37,7 +38,18 @@ function DashboardInner() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [abaAtiva, setAbaAtiva] = useState<"carteira" | "estatisticas" | "exportar">("carteira");
+  // Aba inicial: painel geral para todos. Quem tem carteira pode preferir abrir nela
+  // (o app lembra a última escolha entre Painel geral e Minha carteira neste navegador).
+  const [abaAtiva, setAbaAtiva] = useState<"geral" | "carteira" | "exportar">(csmParam ? "carteira" : "geral");
+  const [temCarteira, setTemCarteira] = useState(false);
+  const abaDefinida = useRef(Boolean(csmParam));
+
+  function escolherAba(aba: "geral" | "carteira" | "exportar") {
+    setAbaAtiva(aba);
+    if (aba !== "exportar" && !csmParam) {
+      try { localStorage.setItem("crm_aba_inicial", aba); } catch {}
+    }
+  }
   const [criticosCount, setCriticosCount] = useState<number | null>(null);
   const [filterOperacao, setFilterOperacao] = useState("");
   const [filterCluster, setFilterCluster] = useState("");
@@ -81,11 +93,15 @@ function DashboardInner() {
     const ehCsm = listaRoles.some(r => r === "csm" || r === "csm_admin");
     const ehAdmin = listaRoles.some(r => r === "admin" || r === "csm_admin");
 
-    // Quem é SÓ admin (sem carteira) não deve ver o dashboard da própria carteira:
-    // ao acessar sem ?csm=, é levado ao Painel de Gestão.
-    if (!csmParam && !ehCsm && ehAdmin) {
-      router.replace("/admin");
-      return;
+    // A aba "Minha carteira" só aparece para quem tem carteira
+    // (ou para o admin que veio ver a carteira de alguém com ?csm=).
+    const comCarteira = ehCsm || Boolean(csmParam && ehAdmin);
+    setTemCarteira(comCarteira);
+    if (!abaDefinida.current) {
+      abaDefinida.current = true;
+      let preferida: string | null = null;
+      try { preferida = localStorage.getItem("crm_aba_inicial"); } catch {}
+      if (comCarteira && preferida === "carteira") setAbaAtiva("carteira");
     }
 
     // Determina de qual CSM mostrar a carteira:
@@ -310,7 +326,7 @@ function DashboardInner() {
         <div className="flex items-center gap-2">
           <MenuLateral />
           <Image src="/machine-logo.png" alt="Machine" width={32} height={32} className="h-8 w-8 object-contain" />
-          <span className="text-lg font-semibold text-gray-900">Machine <span className="font-normal text-gray-400">· Customer Success</span></span>
+          <span className="text-lg font-semibold text-gray-900">Machine <span className="font-normal text-gray-400">· CRM</span></span>
         </div>
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-600">{profile?.full_name}</span>
@@ -335,13 +351,13 @@ function DashboardInner() {
         {/* Abas */}
         <div className="flex gap-1 mb-6 border-b border-slate-300 dark:border-slate-700">
           {([
-            { id: "carteira", label: "Minha carteira" },
-            { id: "estatisticas", label: "Estatísticas gerais" },
-            { id: "exportar", label: "Exportar" },
-          ] as const).map(aba => (
+            { id: "geral", label: "Painel geral", mostrar: true },
+            { id: "carteira", label: viewingOther ? "Carteira" : "Minha carteira", mostrar: temCarteira },
+            { id: "exportar", label: "Exportar", mostrar: temCarteira },
+          ] as const).filter(aba => aba.mostrar).map(aba => (
             <button
               key={aba.id}
-              onClick={() => setAbaAtiva(aba.id)}
+              onClick={() => escolherAba(aba.id)}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
                 abaAtiva === aba.id
                   ? "border-blue-500 text-blue-600 dark:text-white"
@@ -353,7 +369,7 @@ function DashboardInner() {
           ))}
         </div>
 
-        {abaAtiva === "carteira" && (
+        {abaAtiva === "carteira" && temCarteira && (
         <>
         {/* Painel de progresso */}
         {(() => {
@@ -602,8 +618,15 @@ function DashboardInner() {
         </>
         )}
 
-        {abaAtiva === "estatisticas" && (
+        {abaAtiva === "geral" && (
           <div className="space-y-6">
+            {!viewingOther && (
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Olá, {profile?.full_name?.split(" ")[0]} 👋</h2>
+                <p className="text-sm text-gray-400 mt-1">Visão geral da base de clientes</p>
+              </div>
+            )}
+            <ResumoGeral />
             <BuscaClientes />
             <DistribuicaoCarteira />
             <EvolucaoHealthScore />
@@ -611,7 +634,7 @@ function DashboardInner() {
           </div>
         )}
 
-        {abaAtiva === "exportar" && (
+        {abaAtiva === "exportar" && temCarteira && (
           <ExportarClientes
             clientes={clients}
             bandaPorCliente={bandaPorCliente}
@@ -620,9 +643,11 @@ function DashboardInner() {
         )}
 
         {/* Fila oculta: monta sempre para calcular o nº de críticos do card (sem exibir) */}
-        <div className="hidden" aria-hidden="true">
-          <FilaPriorizacao clientes={clients} onAbrirCliente={() => {}} onContarCriticos={setCriticosCount} />
-        </div>
+        {temCarteira && (
+          <div className="hidden" aria-hidden="true">
+            <FilaPriorizacao clientes={clients} onAbrirCliente={() => {}} onContarCriticos={setCriticosCount} />
+          </div>
+        )}
       </main>
 
       {/* Modal follow-up */}

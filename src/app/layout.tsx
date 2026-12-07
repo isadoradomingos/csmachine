@@ -9,8 +9,8 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: "CS Machine",
-  description: "CRM interno CS Machine",
+  title: "Machine CRM",
+  description: "CRM interno Machine",
   icons: {
     icon: "/machine-logo.png",
     apple: "/machine-logo.png",
