@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
 
-  const publicPaths = ["/login", "/reset-password"];
+  const publicPaths = ["/login", "/reset-password", "/auth/callback"];
   const isPublic = publicPaths.some(p => request.nextUrl.pathname.startsWith(p));
 
   if (!user && !isPublic) {

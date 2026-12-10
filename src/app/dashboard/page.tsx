@@ -15,6 +15,7 @@ import { FilaPriorizacao } from "@/components/FilaPriorizacao";
 import MenuLateral from "@/components/MenuLateral";
 import LogoInicio from "@/components/LogoInicio";
 import ResumoGeral from "@/components/ResumoGeral";
+import EscolherAreaPrimeiroAcesso from "@/components/EscolherAreaPrimeiroAcesso";
 
 type ConsultoriaCliente = { id: string; marca: string; bandeira: string | null; csm_id: string | null };
 type ConsultoriaMes = { client_id: string; date: string; clients: ConsultoriaCliente | ConsultoriaCliente[] | null };
@@ -322,6 +323,7 @@ function DashboardInner() {
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
+      <EscolherAreaPrimeiroAcesso />
       <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MenuLateral />
