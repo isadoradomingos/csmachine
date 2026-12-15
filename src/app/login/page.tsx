@@ -59,7 +59,7 @@ export default function LoginPage() {
     }
 
     await supabase.auth.resetPasswordForEmail(resetEmail, {
-      redirectTo: "https://csmachine.vercel.app/reset-password",
+      redirectTo: `${window.location.origin}/reset-password`,
     });
 
     setResetStatus("success");

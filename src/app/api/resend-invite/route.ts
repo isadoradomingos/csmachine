@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     // Usuário já definiu senha alguma vez: manda um link de redefinição de senha.
     const { error } = data.user.email_confirmed_at
       ? await supabaseAdmin.auth.resetPasswordForEmail(email, {
-          redirectTo: "https://csmachine.vercel.app/reset-password",
+          redirectTo: `${new URL(request.url).origin}/reset-password`,
         })
       : await supabaseAdmin.auth.admin.inviteUserByEmail(email);
 
