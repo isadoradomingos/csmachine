@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import SeloBug from "@/components/SeloBug";
 import { EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 
 type ClienteCarteira = {
@@ -212,6 +213,7 @@ export function FilaPriorizacao({ clientes, onAbrirCliente, onContarCriticos }: 
                           {item.score !== null ? `${Math.round(item.score)} · ` : ""}{ROTULO_BANDA[item.banda]}
                         </span>
                         {item.percepcao && <EtiquetaPercepcao value={item.percepcao} />}
+                        <SeloBug bandeira={item.bandeira} />
                         {item.divergente && (
                           <span className="text-xs text-red-600 font-medium">⚠ nota e percepção divergem</span>
                         )}

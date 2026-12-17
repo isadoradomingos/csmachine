@@ -9,6 +9,9 @@ import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/component
 import MenuLateral from "@/components/MenuLateral";
 import LogoInicio from "@/components/LogoInicio";
 import BugsCentral from "@/components/BugsCentral";
+import SeloBug, { IconeBug } from "@/components/SeloBug";
+import { useResumoBugs } from "@/lib/useResumoBugs";
+import { resumoDaCentral } from "@/lib/bugs";
 import { usePermissao } from "@/lib/usePermissao";
 import { useTiposContato } from "@/lib/tiposContato";
 
@@ -250,6 +253,7 @@ export default function ClientPage() {
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
+  const resumoBugs = useResumoBugs();
   const [activeTab, setActiveTab] = useState<"contatos" | "health" | "bugs" | "historico">(
     searchParams.get("aba") === "bugs" ? "bugs" : "contatos"
   );
@@ -680,6 +684,7 @@ export default function ClientPage() {
                 {percepcaoAtual && (
                   <EtiquetaPercepcao value={percepcaoAtual.percepcao as Percepcao} data={percepcaoAtual.date} />
                 )}
+                <SeloBug bandeira={client.bandeira} tamanho="md" />
               </div>
               <p className="text-sm text-gray-400 mt-1">Código da Central {client.bandeira}</p>
             </div>
@@ -692,6 +697,39 @@ export default function ClientPage() {
             </span>
           </div>
         </div>
+
+        {/* Aviso de bugs em aberto (Monday) */}
+        {(() => {
+          const r = resumoDaCentral(resumoBugs, client.bandeira);
+          if (!r || r.abertos === 0) return null;
+          return (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 h-9 w-9 rounded-full bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+                  <IconeBug className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-semibold text-red-800">
+                    {r.abertos === 1 ? "Esta central tem 1 bug em aberto" : `Esta central tem ${r.abertos} bugs em aberto`}
+                  </p>
+                  <p className="text-sm text-red-700/90 mt-0.5">
+                    {[
+                      r.foraPrazo ? `${r.foraPrazo} fora do prazo` : "todos dentro do prazo",
+                      r.graves ? `${r.graves} grave${r.graves > 1 ? "s" : ""}` : null,
+                    ].filter(Boolean).join(" · ")}
+                    {" · "}vale considerar antes de falar com o cliente.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => { setActiveTab("bugs"); document.getElementById("abas-cliente")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                className="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700"
+              >
+                Ver bugs
+              </button>
+            </div>
+          );
+        })()}
 
         {/* Informações */}
         <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
@@ -841,7 +879,7 @@ export default function ClientPage() {
           </div>
         )}
         <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="flex border-b border-slate-200/60 overflow-x-auto">
+          <div id="abas-cliente" className="flex border-b border-slate-200/60 overflow-x-auto scroll-mt-24">
             <button onClick={() => setActiveTab("contatos")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "contatos" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
               Registro de Contatos
             </button>
@@ -849,7 +887,14 @@ export default function ClientPage() {
               Health Score
             </button>
             <button onClick={() => setActiveTab("bugs")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "bugs" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
-              Bugs
+              <span className="inline-flex items-center gap-1.5">
+                Controle de Bugs
+                {(resumoDaCentral(resumoBugs, client.bandeira)?.abertos ?? 0) > 0 && (
+                  <span className="text-[11px] leading-none px-1.5 py-0.5 rounded-full bg-red-600 text-white tabular-nums">
+                    {resumoDaCentral(resumoBugs, client.bandeira)!.abertos}
+                  </span>
+                )}
+              </span>
             </button>
             <button onClick={() => setActiveTab("historico")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "historico" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
               Histórico de Registros

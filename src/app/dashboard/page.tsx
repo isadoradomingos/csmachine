@@ -11,6 +11,7 @@ import SaudeCarteira from "@/components/SaudeCarteira";
 import BuscaClientes from "@/components/BuscaClientes";
 import ExportarClientes from "@/components/ExportarClientes";
 import { gerarCsvEnvio, baixarCsv } from "@/lib/exportacao";
+import SeloBug from "@/components/SeloBug";
 import { FilaPriorizacao } from "@/components/FilaPriorizacao";
 import MenuLateral from "@/components/MenuLateral";
 import LogoInicio from "@/components/LogoInicio";
@@ -569,6 +570,7 @@ function DashboardInner() {
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${operacaoColor[c.operacao] ?? "bg-gray-100 text-gray-600"}`}>
                           {operacaoLabel(c.operacao)}
                         </span>
+                        <SeloBug bandeira={c.bandeira} />
                       </div>
                       <p className="text-xs text-gray-400 mt-0.5">
                         Código da Central {c.bandeira}
@@ -688,7 +690,10 @@ function DashboardInner() {
                 <li key={c.id} onClick={() => { setModal(null); router.push(`/clients/${c.id}`); }} className="px-6 py-4 hover:bg-gray-50 cursor-pointer transition-colors">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-medium text-gray-900 text-sm">{c.marca}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-gray-900 text-sm">{c.marca}</p>
+                        <SeloBug bandeira={c.bandeira} />
+                      </div>
                       <p className="text-xs text-gray-400 mt-0.5">
                         Código da Central {c.bandeira} · sem contato há {c.daysSinceContact === 999 ? "—" : `${c.daysSinceContact} dias`}
                       </p>
@@ -720,7 +725,10 @@ function DashboardInner() {
                 <li key={c.id} onClick={() => { setModal(null); router.push(`/clients/${c.id}`); }} className="px-6 py-4 hover:bg-gray-50 cursor-pointer transition-colors">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-medium text-gray-900 text-sm">{c.marca}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-gray-900 text-sm">{c.marca}</p>
+                        <SeloBug bandeira={c.bandeira} />
+                      </div>
                       <p className="text-xs text-gray-400 mt-0.5">
                         Código da Central {c.bandeira} · {c.tentativasSemRetorno} tentativas de contato sem retorno
                       </p>

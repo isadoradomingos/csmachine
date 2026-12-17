@@ -11,7 +11,7 @@ import { fetchAdmin } from "@/lib/fetchAdmin";
 import LogoInicio from "@/components/LogoInicio";
 import { Tabela } from "@/components/BugsCentral";
 import {
-  carregarBugsAbertos, ultimaSincronizacao, formatarDataHora, corImpacto, ehGrave,
+  carregarBugsAbertos, ultimaSincronizacao, limparResumoBugs, formatarDataHora, corImpacto, ehGrave,
   type Bug, type VinculoBug,
 } from "@/lib/bugs";
 
@@ -81,6 +81,7 @@ export default function PainelBugs() {
         setAvisoSync({ ok: false, texto: r.error ?? "Não foi possível sincronizar agora." });
         return;
       }
+      limparResumoBugs();
       const [dados, ultima] = await Promise.all([carregarBugsAbertos(), ultimaSincronizacao()]);
       setBugs(dados.bugs); setVinculos(dados.vinculos); setSync(ultima);
       setAvisoSync({ ok: true, texto: `Sincronizado: ${r.bugsLidos} bugs e ${r.ticketsLidos} tickets lidos do Monday.` });
@@ -148,8 +149,8 @@ export default function PainelBugs() {
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Bugs nas centrais</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Bugs nas centrais</h1>
+          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
             Bugs em aberto no Monday ligados às centrais pelos tickets de suporte · última atualização {formatarDataHora(sync)}
           </p>
         </div>

@@ -112,3 +112,56 @@ export function formatarDataHora(iso: string | null): string {
   if (!iso) return "ainda não sincronizado";
   return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
+
+// ---------------------------------------------------------------------------
+// Resumo de bugs em aberto por código de central, para o selo nas listas de
+// clientes e o aviso no perfil. Carrega uma vez por página (cache em memória).
+
+export type ResumoBugs = { abertos: number; foraPrazo: number; graves: number };
+
+let cacheResumo: Promise<Map<string, ResumoBugs>> | null = null;
+
+async function montarResumo(): Promise<Map<string, ResumoBugs>> {
+  const { bugs, vinculos } = await carregarBugsAbertos();
+  const bugPorId = new Map(bugs.map(b => [b.item_id, b]));
+  // código (da própria central ou da matriz da rede) -> ids de bugs em aberto
+  const porCodigo = new Map<string, Set<number>>();
+  for (const v of vinculos) {
+    if (!bugPorId.has(v.bug_item_id)) continue;
+    for (const codigo of new Set([v.bandeira, v.bandeira_matriz])) {
+      if (!porCodigo.has(codigo)) porCodigo.set(codigo, new Set());
+      porCodigo.get(codigo)!.add(v.bug_item_id);
+    }
+  }
+  const resumo = new Map<string, ResumoBugs>();
+  for (const [codigo, ids] of porCodigo) {
+    const lista = [...ids].map(id => bugPorId.get(id)!);
+    resumo.set(codigo, {
+      abertos: lista.length,
+      foraPrazo: lista.filter(b => b.fora_do_prazo).length,
+      graves: lista.filter(b => ehGrave(b.impacto)).length,
+    });
+  }
+  return resumo;
+}
+
+export function carregarResumoBugs(): Promise<Map<string, ResumoBugs>> {
+  if (!cacheResumo) {
+    cacheResumo = montarResumo().catch(() => {
+      cacheResumo = null; // tenta de novo na próxima vez
+      return new Map<string, ResumoBugs>();
+    });
+  }
+  return cacheResumo;
+}
+
+/** Apaga o cache (ex.: depois de "Sincronizar agora"). */
+export function limparResumoBugs() {
+  cacheResumo = null;
+}
+
+export function resumoDaCentral(mapa: Map<string, ResumoBugs>, bandeira: string | null | undefined): ResumoBugs | null {
+  const codigo = (bandeira ?? "").trim();
+  if (!codigo) return null;
+  return mapa.get(codigo) ?? null;
+}

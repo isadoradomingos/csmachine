@@ -45,6 +45,8 @@ export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
   const foraPrazo = abertos.filter(b => b.fora_do_prazo).length;
   const maisAntigo = Math.max(0, ...abertos.map(b => b.dias_em_aberto ?? 0));
   const filiais = [...new Set(vinculos.filter(v => v.bandeira !== codigo).map(v => v.bandeira))];
+  const tickets = (id: number) =>
+    [...new Set(vinculos.filter(v => v.bug_item_id === id && v.numero_ticket).map(v => v.numero_ticket as string))].join(", ") || "—";
   const notificado = (id: number) => vinculos.some(v => v.bug_item_id === id && v.cliente_notificado);
 
   return (
@@ -68,15 +70,17 @@ export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
       ) : (
         <Tabela
           titulo="Em aberto"
-          cabecalho={["Bug", "Impacto", "Status da correção", "Prazo", "Aberto há", "Outras centrais"]}
+          cabecalho={["Bug", "Impacto", "Status da correção", "Módulo", "Prazo", "Aberto há", "Tickets", "Outras centrais"]}
           linhas={abertos.map(b => [
             b.nome,
             <Etiqueta key="i" classe={corImpacto(b.impacto)} texto={b.impacto ?? "—"} />,
             b.status_correcao ?? "—",
+            b.modulo ?? "—",
             b.fora_do_prazo
               ? <Etiqueta key="p" classe="bg-red-100 text-red-700" texto="Fora do prazo" />
               : <Etiqueta key="p" classe="bg-slate-100 text-slate-600" texto="No prazo" />,
             b.dias_em_aberto != null ? `${b.dias_em_aberto} dias` : "—",
+            tickets(b.item_id),
             (centraisPorBug.get(b.item_id) ?? 1) > 1 ? String((centraisPorBug.get(b.item_id) ?? 1) - 1) : "só esta",
           ])}
         />
