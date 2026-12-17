@@ -12,7 +12,7 @@ import {
 type Fatia = { nome: string; valor: number; chave: string };
 type ClienteMin = { id: string; marca: string; csm_nome: string };
 
-const CLUSTER_LABEL: Record<string, string> = { A: "A", B: "B", C: "C", D: "D" };
+const CLUSTER_LABEL: Record<string, string> = { A: "A", B: "B", C: "C" };
 
 const CORES_CLUSTER = ["#2563eb", "#8b5cf6", "#f59e0b", "#64748b", "#ec4899", "#14b8a6"];
 const CORES_OPERACAO = ["#2563eb", "#16a34a", "#f59e0b", "#a855f7"];

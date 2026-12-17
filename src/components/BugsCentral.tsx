@@ -5,9 +5,10 @@
 
 import { useEffect, useState } from "react";
 import {
-  carregarBugsDaCentral, contarCentraisPorBug, ultimaSincronizacao, formatarDataHora,
+  carregarBugsDaCentral, contarCentraisPorBug, ultimaSincronizacao, formatarDataHora, carregarLinkMonday,
   corImpacto, ordemImpacto, type Bug, type VinculoBug,
 } from "@/lib/bugs";
+import { EtiquetaSquad, LinkMonday } from "@/components/ListaBugs";
 
 export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
   const [carregando, setCarregando] = useState(true);
@@ -16,15 +17,16 @@ export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
   const [vinculos, setVinculos] = useState<VinculoBug[]>([]);
   const [centraisPorBug, setCentraisPorBug] = useState<Map<number, number>>(new Map());
   const [sync, setSync] = useState<string | null>(null);
+  const [linkBase, setLinkBase] = useState<string | null>(null);
 
   useEffect(() => {
     let ativo = true;
     (async () => {
       try {
-        const [dados, ultima] = await Promise.all([carregarBugsDaCentral(bandeira ?? ""), ultimaSincronizacao()]);
+        const [dados, ultima, link] = await Promise.all([carregarBugsDaCentral(bandeira ?? ""), ultimaSincronizacao(), carregarLinkMonday()]);
         const contagem = await contarCentraisPorBug(dados.bugs.map(b => b.item_id));
         if (!ativo) return;
-        setBugs(dados.bugs); setVinculos(dados.vinculos); setCentraisPorBug(contagem); setSync(ultima);
+        setBugs(dados.bugs); setVinculos(dados.vinculos); setCentraisPorBug(contagem); setSync(ultima); setLinkBase(link);
       } catch {
         if (ativo) setErro("Não foi possível carregar os bugs agora.");
       } finally {
@@ -47,6 +49,13 @@ export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
   const filiais = [...new Set(vinculos.filter(v => v.bandeira !== codigo).map(v => v.bandeira))];
   const tickets = (id: number) =>
     [...new Set(vinculos.filter(v => v.bug_item_id === id && v.numero_ticket).map(v => v.numero_ticket as string))].join(", ") || "—";
+  // nome do bug com a etiqueta do squad e o link para o Monday
+  const nomeBug = (b: Bug) => (
+    <div key="n" className="space-y-1">
+      <p>{b.nome}</p>
+      <div className="flex flex-wrap items-center gap-2"><EtiquetaSquad grupo={b.grupo} /><LinkMonday base={linkBase} id={b.item_id} /></div>
+    </div>
+  );
   const notificado = (id: number) => vinculos.some(v => v.bug_item_id === id && v.cliente_notificado);
 
   return (
@@ -72,7 +81,7 @@ export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
           titulo="Em aberto"
           cabecalho={["Bug", "Impacto", "Status da correção", "Módulo", "Prazo", "Aberto há", "Tickets", "Outras centrais"]}
           linhas={abertos.map(b => [
-            b.nome,
+            nomeBug(b),
             <Etiqueta key="i" classe={corImpacto(b.impacto)} texto={b.impacto ?? "—"} />,
             b.status_correcao ?? "—",
             b.modulo ?? "—",
@@ -91,7 +100,7 @@ export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
           titulo="Corrigidos nos últimos 30 dias"
           cabecalho={["Bug", "Impacto", "Corrigido em", "Central avisada"]}
           linhas={corrigidos.map(b => [
-            b.nome,
+            nomeBug(b),
             <Etiqueta key="i" classe={corImpacto(b.impacto)} texto={b.impacto ?? "—"} />,
             b.data_correcao ? new Date(b.data_correcao + "T12:00:00").toLocaleDateString("pt-BR") : "—",
             notificado(b.item_id)

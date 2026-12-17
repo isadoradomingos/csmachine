@@ -108,6 +108,37 @@ export async function ultimaSincronizacao(): Promise<string | null> {
   return (data?.[0] as { terminado_em: string } | undefined)?.terminado_em ?? null;
 }
 
+/** Nome curto do squad (grupo do quadro no Monday): "Squad Entregas" → "Entregas". */
+export function nomeSquad(grupo: string | null): string {
+  return (grupo ?? "Sem squad").replace(/^squad\s+/i, "").trim() || "Sem squad";
+}
+
+/** Agrupa bugs por squad, squads com mais bugs primeiro; dentro, mais graves primeiro. */
+export function agruparPorSquad(lista: Bug[]): { squad: string; bugs: Bug[] }[] {
+  const grupos = new Map<string, Bug[]>();
+  for (const b of lista) {
+    const s = nomeSquad(b.grupo);
+    if (!grupos.has(s)) grupos.set(s, []);
+    grupos.get(s)!.push(b);
+  }
+  return [...grupos].map(([squad, bugs]) => ({
+    squad,
+    bugs: bugs.sort((a, b) => Number(b.fora_do_prazo) - Number(a.fora_do_prazo) || ordemImpacto(a.impacto) - ordemImpacto(b.impacto)),
+  })).sort((a, b) => b.bugs.length - a.bugs.length || a.squad.localeCompare(b.squad));
+}
+
+/** Endereço base do item no Monday (para "Abrir no Monday"); null se não configurado. */
+let cacheLink: Promise<string | null> | null = null;
+export function carregarLinkMonday(): Promise<string | null> {
+  if (!cacheLink) {
+    cacheLink = fetch("/api/bugs-config")
+      .then(r => (r.ok ? r.json() : { linkBase: null }))
+      .then((j: { linkBase?: string | null }) => j.linkBase ?? null)
+      .catch(() => { cacheLink = null; return null; });
+  }
+  return cacheLink;
+}
+
 export function formatarDataHora(iso: string | null): string {
   if (!iso) return "ainda não sincronizado";
   return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
