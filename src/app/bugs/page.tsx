@@ -9,9 +9,9 @@ import { supabase } from "@/lib/supabase";
 import MenuLateral from "@/components/MenuLateral";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 import LogoInicio from "@/components/LogoInicio";
-import { Tabela } from "@/components/BugsCentral";
+import ListaBugs, { type InfoBug } from "@/components/ListaBugs";
 import {
-  carregarBugsAbertos, ultimaSincronizacao, limparResumoBugs, formatarDataHora, corImpacto, ehGrave, ordemImpacto,
+  carregarBugsAbertos, ultimaSincronizacao, limparResumoBugs, formatarDataHora, corImpacto, ehGrave, carregarLinkMonday,
   type Bug, type VinculoBug,
 } from "@/lib/bugs";
 
@@ -25,7 +25,7 @@ type Linha = {
   filiais: string[];
 };
 
-const CLUSTERS = ["A", "B", "C", "D"];
+const CLUSTERS = ["A", "B", "C"];
 
 export default function PainelBugs() {
   const router = useRouter();
@@ -44,6 +44,7 @@ export default function PainelBugs() {
   const [ehAdmin, setEhAdmin] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
   const [avisoSync, setAvisoSync] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [linkBase, setLinkBase] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -61,8 +62,8 @@ export default function PainelBugs() {
           lista.push(...((data ?? []) as ClienteResumo[]));
           if (!data || data.length < 1000) break;
         }
-        const [dados, ultima] = await Promise.all([carregarBugsAbertos(), ultimaSincronizacao()]);
-        setClientes(lista); setBugs(dados.bugs); setVinculos(dados.vinculos); setSync(ultima);
+        const [dados, ultima, link] = await Promise.all([carregarBugsAbertos(), ultimaSincronizacao(), carregarLinkMonday()]);
+        setClientes(lista); setBugs(dados.bugs); setVinculos(dados.vinculos); setSync(ultima); setLinkBase(link);
       } catch {
         setErro("Não foi possível carregar os bugs agora.");
       } finally {
@@ -92,18 +93,31 @@ export default function PainelBugs() {
     }
   }
 
-  const { linhas, semCadastro, multiCentrais, bugsGerais } = useMemo(() => {
+  const { linhas, semCadastro, multiCentrais, bugsGerais, bugsForaCrm, bugsNoCrm, info } = useMemo(() => {
     const porBandeira = new Map(clientes.filter(c => c.bandeira).map(c => [String(c.bandeira).trim(), c]));
     const bugPorId = new Map(bugs.map(b => [b.item_id, b]));
     const agregado = new Map<string, { cliente: ClienteResumo; ids: Set<number>; filiais: Set<string> }>();
     const codigosSemCadastro = new Set<string>();
     const matrizesPorBug = new Map<number, Set<string>>();
+    // por bug: centrais do CRM, códigos de centrais fora do CRM e números de ticket
+    const info = new Map<number, InfoBug>();
+    const infoDe = (id: number) => {
+      if (!info.has(id)) info.set(id, { crm: [], foraCrm: [], tickets: [] });
+      return info.get(id)!;
+    };
 
     for (const v of vinculos) {
       if (!matrizesPorBug.has(v.bug_item_id)) matrizesPorBug.set(v.bug_item_id, new Set());
       matrizesPorBug.get(v.bug_item_id)!.add(v.bandeira_matriz);
+      const i = infoDe(v.bug_item_id);
+      if (v.numero_ticket && !i.tickets.includes(v.numero_ticket)) i.tickets.push(v.numero_ticket);
       const cliente = porBandeira.get(v.bandeira_matriz) ?? porBandeira.get(v.bandeira);
-      if (!cliente) { codigosSemCadastro.add(v.bandeira_matriz); continue; }
+      if (!cliente) {
+        codigosSemCadastro.add(v.bandeira_matriz);
+        if (!i.foraCrm.includes(v.bandeira_matriz)) i.foraCrm.push(v.bandeira_matriz);
+        continue;
+      }
+      if (!i.crm.some(c => c.id === cliente.id)) i.crm.push({ id: cliente.id, marca: cliente.marca });
       if (!agregado.has(cliente.id)) agregado.set(cliente.id, { cliente, ids: new Set(), filiais: new Set() });
       const a = agregado.get(cliente.id)!;
       a.ids.add(v.bug_item_id);
@@ -123,8 +137,11 @@ export default function PainelBugs() {
     const multiCentrais = bugs
       .map(b => ({ bug: b, n: matrizesPorBug.get(b.item_id)?.size ?? 0 }))
       .filter(x => x.n > 1).sort((a, b) => b.n - a.n);
+    // Cada bug em aberto cai em exatamente uma destas três: soma = total do Monday
+    const bugsNoCrm = bugs.filter(b => (info.get(b.item_id)?.crm.length ?? 0) > 0);
+    const bugsForaCrm = bugs.filter(b => matrizesPorBug.has(b.item_id) && !(info.get(b.item_id)?.crm.length));
     const bugsGerais = bugs.filter(b => !matrizesPorBug.has(b.item_id));
-    return { linhas, semCadastro: codigosSemCadastro.size, multiCentrais, bugsGerais };
+    return { linhas, semCadastro: codigosSemCadastro.size, multiCentrais, bugsGerais, bugsForaCrm, bugsNoCrm, info };
   }, [clientes, bugs, vinculos]);
 
   const filtradas = linhas.filter(l =>
@@ -133,11 +150,9 @@ export default function PainelBugs() {
   const foraFiltrados = new Set(filtradas.flatMap(l => l.bugs.filter(b => b.fora_do_prazo).map(b => b.item_id)));
   const visiveis = verTodas ? filtradas : filtradas.slice(0, 15);
 
-  // Para o card "Bugs em aberto": cada bug com as centrais filtradas que ele afeta
-  const bugsComCentrais = [...bugsFiltrados].map(id => {
-    const doBug = filtradas.filter(l => l.bugs.some(b => b.item_id === id));
-    return { bug: doBug[0].bugs.find(b => b.item_id === id)!, centrais: doBug.map(l => l.cliente) };
-  }).sort((a, b) => b.centrais.length - a.centrais.length || ordemImpacto(a.bug.impacto) - ordemImpacto(b.bug.impacto));
+  const listaFiltrados = bugs.filter(b => bugsFiltrados.has(b.item_id));
+  const listaForaFiltrados = bugs.filter(b => foraFiltrados.has(b.item_id));
+  const semCentralNoCrm = [...bugsForaCrm, ...bugsGerais];
 
   const alternar = (d: Detalhe) => setDetalhe(atual => (atual === d ? null : d));
   const abrirCentral = (id: string) => router.push(`/clients/${id}?aba=bugs`);
@@ -195,12 +210,17 @@ export default function PainelBugs() {
           <p className="text-sm text-red-600">{erro}</p>
         ) : (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <Kpi rotulo="Bugs em aberto" valor={bugsFiltrados.size} nota="nas centrais filtradas" aberto={detalhe === "abertos"} onClick={() => alternar("abertos")} />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+              <Kpi rotulo="Em aberto no Monday" valor={bugs.length} nota="todos os squads" aberto={detalhe === "todos"} onClick={() => alternar("todos")} />
+              <Kpi rotulo="Nas centrais filtradas" valor={bugsFiltrados.size} nota="bugs com ticket dessas centrais" aberto={detalhe === "abertos"} onClick={() => alternar("abertos")} />
               <Kpi rotulo="Centrais afetadas" valor={filtradas.length} nota="filiais somadas na matriz" aberto={detalhe === "centrais"} onClick={() => alternar("centrais")} />
-              <Kpi rotulo="Fora do prazo" valor={foraFiltrados.size} nota="prazo da área técnica" alerta aberto={detalhe === "fora"} onClick={() => alternar("fora")} />
-              <Kpi rotulo="Bugs gerais" valor={bugsGerais.length} nota="sem central ligada" aberto={detalhe === "gerais"} onClick={() => alternar("gerais")} />
+              <Kpi rotulo="Fora do prazo" valor={foraFiltrados.size} nota="nas centrais filtradas" alerta aberto={detalhe === "fora"} onClick={() => alternar("fora")} />
+              <Kpi rotulo="Sem central no CRM" valor={semCentralNoCrm.length} nota={`${bugsGerais.length} sem ticket · ${bugsForaCrm.length} fora do CRM`} aberto={detalhe === "gerais"} onClick={() => alternar("gerais")} />
             </div>
+            <p className="text-xs text-gray-500 -mt-2">
+              Dos {bugs.length} bugs em aberto no Monday: {bugsNoCrm.length} têm ticket de central cadastrada no CRM,{" "}
+              {bugsForaCrm.length} só de centrais que não estão no CRM e {bugsGerais.length} não têm ticket de nenhuma central.
+            </p>
 
             {detalhe && (
               <section className="bg-white dark:bg-slate-50 rounded-2xl border border-blue-200 shadow-sm p-6">
@@ -212,54 +232,16 @@ export default function PainelBugs() {
                   <button onClick={() => setDetalhe(null)} className="text-sm text-gray-400 hover:text-gray-600 px-2 py-1" aria-label="Fechar lista">✕</button>
                 </div>
 
-                {detalhe === "abertos" && (
-                  <Lista vazia={bugsComCentrais.length === 0}>
-                    {bugsComCentrais.map(({ bug, centrais }) => (
-                      <li key={bug.item_id} className="py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium text-gray-900">{bug.nome}</p>
-                          <Selo classe={corImpacto(bug.impacto)} texto={bug.impacto ?? "—"} />
-                          {bug.fora_do_prazo && <Selo classe="bg-red-100 text-red-700" texto="Fora do prazo" />}
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 mt-1.5">
-                          {centrais.map(c => (
-                            <button key={c.id} onClick={() => abrirCentral(c.id)} className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 hover:bg-blue-100 hover:text-blue-700">
-                              {c.marca}
-                            </button>
-                          ))}
-                        </div>
-                      </li>
-                    ))}
-                  </Lista>
-                )}
+                {detalhe === "todos" && <ListaBugs bugs={bugs} info={info} linkBase={linkBase} abrirCentral={abrirCentral} />}
+                {detalhe === "abertos" && <ListaBugs bugs={listaFiltrados} info={info} linkBase={linkBase} abrirCentral={abrirCentral} />}
+                {detalhe === "fora" && <ListaBugs bugs={listaForaFiltrados} info={info} linkBase={linkBase} abrirCentral={abrirCentral} />}
+                {detalhe === "gerais" && <ListaBugs bugs={semCentralNoCrm} info={info} linkBase={linkBase} abrirCentral={abrirCentral} />}
 
                 {detalhe === "centrais" && (
                   <Lista vazia={filtradas.length === 0}>
                     {filtradas.map(l => (
                       <LinhaCentral key={l.cliente.id} cliente={l.cliente} onClick={() => abrirCentral(l.cliente.id)}
                         direita={`${l.bugs.length} bug${l.bugs.length > 1 ? "s" : ""}`} />
-                    ))}
-                  </Lista>
-                )}
-
-                {detalhe === "fora" && (
-                  <Lista vazia={filtradas.every(l => l.foraPrazo === 0)}>
-                    {filtradas.filter(l => l.foraPrazo > 0).sort((a, b) => b.foraPrazo - a.foraPrazo).map(l => (
-                      <LinhaCentral key={l.cliente.id} cliente={l.cliente} onClick={() => abrirCentral(l.cliente.id)}
-                        direita={`${l.foraPrazo} fora do prazo`} alerta
-                        abaixo={l.bugs.filter(b => b.fora_do_prazo).map(b => b.nome).join(" · ")} />
-                    ))}
-                  </Lista>
-                )}
-
-                {detalhe === "gerais" && (
-                  <Lista vazia={bugsGerais.length === 0}>
-                    {[...bugsGerais].sort((a, b) => ordemImpacto(a.impacto) - ordemImpacto(b.impacto)).map(b => (
-                      <li key={b.item_id} className="py-3 flex flex-wrap items-center gap-2">
-                        <p className="text-sm text-gray-900">{b.nome}</p>
-                        <Selo classe={corImpacto(b.impacto)} texto={b.impacto ?? "—"} />
-                        {b.status_correcao && <span className="text-xs text-gray-400">{b.status_correcao}</span>}
-                      </li>
                     ))}
                   </Lista>
                 )}
@@ -309,17 +291,12 @@ export default function PainelBugs() {
             </section>
 
             <section className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
-              <Tabela
-                titulo="Bugs que afetam várias centrais"
-                cabecalho={["Bug", "Impacto", "Status da correção", "Centrais"]}
-                linhas={multiCentrais.slice(0, 15).map(({ bug, n }) => [
-                  bug.nome,
-                  <span key="i" className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${corImpacto(bug.impacto)}`}>{bug.impacto ?? "—"}</span>,
-                  bug.status_correcao ?? "—",
-                  String(n),
-                ])}
+              <h2 className="font-medium text-gray-900">Bugs que afetam várias centrais</h2>
+              <p className="text-xs text-gray-400 mt-0.5 mb-3">Mais centrais primeiro. Indicam problema de produto, não de um cliente só.</p>
+              <ListaBugs
+                bugs={multiCentrais.map(m => m.bug)} info={info} linkBase={linkBase} abrirCentral={abrirCentral}
+                agrupar={false} extra={b => `${multiCentrais.find(m => m.bug.item_id === b.item_id)?.n ?? 0} centrais`}
               />
-              {multiCentrais.length === 0 && <p className="text-sm text-gray-500 py-4">Nenhum no momento.</p>}
             </section>
           </>
         )}
@@ -328,13 +305,14 @@ export default function PainelBugs() {
   );
 }
 
-type Detalhe = "abertos" | "centrais" | "fora" | "gerais";
+type Detalhe = "todos" | "abertos" | "centrais" | "fora" | "gerais";
 
 const TITULOS: Record<Detalhe, { titulo: string; nota: string }> = {
-  abertos: { titulo: "Bugs em aberto", nota: "Cada bug com as centrais que ele afeta. Clique numa central para abrir o perfil." },
+  todos: { titulo: "Todos os bugs em aberto no Monday", nota: "Separados por squad, como no quadro Bugs em produção. Centrais fora do CRM aparecem pelo código." },
+  abertos: { titulo: "Bugs nas centrais filtradas", nota: "Separados por squad. Clique numa central para abrir o perfil." },
   centrais: { titulo: "Centrais afetadas", nota: "Centrais com pelo menos um bug em aberto, já somando as filiais na matriz." },
-  fora: { titulo: "Centrais com bugs fora do prazo", nota: "Bugs que passaram do prazo definido pela área técnica." },
-  gerais: { titulo: "Bugs gerais", nota: "Bugs em aberto sem ticket de nenhuma central (em geral, achados internos que podem afetar todos)." },
+  fora: { titulo: "Bugs fora do prazo nas centrais filtradas", nota: "Passaram do prazo definido pela área técnica. Separados por squad." },
+  gerais: { titulo: "Bugs sem central no CRM", nota: "Sem ticket de nenhuma central (em geral, achados internos) ou só com tickets de centrais que ainda não estão no CRM." },
 };
 
 function Kpi({ rotulo, valor, nota, alerta, aberto, onClick }: {
@@ -357,10 +335,6 @@ function Kpi({ rotulo, valor, nota, alerta, aberto, onClick }: {
 function Lista({ vazia, children }: { vazia: boolean; children: React.ReactNode }) {
   if (vazia) return <p className="text-sm text-gray-500 py-4 text-center">Nada para mostrar neste filtro.</p>;
   return <ul className="divide-y divide-slate-100 max-h-[480px] overflow-y-auto">{children}</ul>;
-}
-
-function Selo({ classe, texto }: { classe: string; texto: string }) {
-  return <span className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${classe}`}>{texto}</span>;
 }
 
 function LinhaCentral({ cliente, direita, abaixo, alerta, onClick }: {

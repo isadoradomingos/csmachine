@@ -436,6 +436,10 @@ export default function ImportarPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-slate-400">Administração</p>
           <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mt-1">Importar carteira</h2>
           <p className="text-gray-400 text-sm mt-1">Selecione a planilha e clique em Analisar para ver o que será alterado. Nada é gravado até você confirmar.</p>
+          <p className="text-xs text-gray-400 mt-1">
+            Só precisa atualizar os clusters?{" "}
+            <button onClick={() => router.push("/admin/clusters")} className="underline hover:text-gray-600">Atualizar apenas o cluster</button>
+          </p>
         </div>
 
         <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5">

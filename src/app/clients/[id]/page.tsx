@@ -615,7 +615,6 @@ export default function ClientPage() {
     A: "A",
     B: "B",
     C: "C",
-    D: "D",
   };
 
   const operacaoColor: Record<string, string> = {
@@ -804,7 +803,7 @@ export default function ClientPage() {
                 <label className="block text-xs text-gray-400 mb-1">Cluster</label>
                 <select value={infoForm.cluster} onChange={e => setInfoForm({ ...infoForm, cluster: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="">—</option>
-                  {["A", "B", "C", "D"].map(c => <option key={c} value={c}>{c}</option>)}
+                  {["A", "B", "C"].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
