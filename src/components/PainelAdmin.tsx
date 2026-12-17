@@ -224,14 +224,15 @@ export default function PainelAdmin() {
     // Acrescenta primeiro os papéis novos e só depois remove os que saíram:
     // assim um admin editando o próprio usuário não perde o admin no meio do caminho.
     const novosPapeis = papeis(editForm.carteira, editForm.admin);
-    const atuais = editUser.roles;
-    const adicionar = novosPapeis.filter(r => !atuais.includes(r));
-    const remover = atuais.filter(r => !novosPapeis.includes(r));
-    if (adicionar.length > 0) {
-      await supabase.from("user_roles").insert(adicionar.map(role => ({ user_id: id, role })));
-    }
-    if (remover.length > 0) {
-      await supabase.from("user_roles").delete().eq("user_id", id).in("role", remover);
+    const mudou = novosPapeis.length !== editUser.roles.length || novosPapeis.some(r => !editUser.roles.includes(r));
+    if (mudou) {
+      const res = await fetchAdmin("/api/update-roles", { user_id: id, roles: novosPapeis });
+      if (!res.ok) {
+        const corpo = await res.json().catch(() => ({}));
+        setSavingEdit(false);
+        alert(`Não consegui salvar o acesso (carteira/admin): ${corpo.error ?? res.status}`);
+        return;
+      }
     }
 
     setSavingEdit(false);
