@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import MenuLateral from "@/components/MenuLateral";
+import { fetchAdmin } from "@/lib/fetchAdmin";
 import LogoInicio from "@/components/LogoInicio";
 import { Tabela } from "@/components/BugsCentral";
 import {
@@ -38,12 +39,17 @@ export default function PainelBugs() {
   const [escopo, setEscopo] = useState<"carteira" | "todas">("todas");
   const [cluster, setCluster] = useState("");
   const [verTodas, setVerTodas] = useState(false);
+  const [ehAdmin, setEhAdmin] = useState(false);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [avisoSync, setAvisoSync] = useState<{ ok: boolean; texto: string } | null>(null);
 
   useEffect(() => {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push("/login"); return; }
       setUserId(user.id);
+      const { data: papeis } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin");
+      setEhAdmin(Boolean(papeis?.length));
       try {
         const lista: ClienteResumo[] = [];
         for (let de = 0; ; de += 1000) {
@@ -64,6 +70,26 @@ export default function PainelBugs() {
       }
     })();
   }, [router]);
+
+  // Botão "Sincronizar agora" (só admin): busca no Monday na hora e recarrega os dados.
+  async function sincronizarAgora() {
+    setSincronizando(true); setAvisoSync(null);
+    try {
+      const res = await fetchAdmin("/api/sync-bugs", {});
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok || !r.ok) {
+        setAvisoSync({ ok: false, texto: r.error ?? "Não foi possível sincronizar agora." });
+        return;
+      }
+      const [dados, ultima] = await Promise.all([carregarBugsAbertos(), ultimaSincronizacao()]);
+      setBugs(dados.bugs); setVinculos(dados.vinculos); setSync(ultima);
+      setAvisoSync({ ok: true, texto: `Sincronizado: ${r.bugsLidos} bugs e ${r.ticketsLidos} tickets lidos do Monday.` });
+    } catch {
+      setAvisoSync({ ok: false, texto: "Não foi possível sincronizar agora." });
+    } finally {
+      setSincronizando(false);
+    }
+  }
 
   const { linhas, semCadastro, multiCentrais, bugsGerais } = useMemo(() => {
     const porBandeira = new Map(clientes.filter(c => c.bandeira).map(c => [String(c.bandeira).trim(), c]));
@@ -120,12 +146,28 @@ export default function PainelBugs() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">Bugs nas centrais</h1>
           <p className="text-sm text-gray-500 mt-1">
             Bugs em aberto no Monday ligados às centrais pelos tickets de suporte · última atualização {formatarDataHora(sync)}
           </p>
         </div>
+          {ehAdmin && (
+            <button
+              onClick={sincronizarAgora}
+              disabled={sincronizando}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {sincronizando ? "Sincronizando..." : "Sincronizar agora"}
+            </button>
+          )}
+        </div>
+        {avisoSync && (
+          <p className={`text-sm rounded-lg px-3 py-2 ${avisoSync.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+            {avisoSync.texto}
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setEscopo("carteira")} className={botao(escopo === "carteira")}>Minha carteira</button>

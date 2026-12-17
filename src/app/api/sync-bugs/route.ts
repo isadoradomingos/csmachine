@@ -6,6 +6,7 @@
 import { timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { sincronizarBugs } from "@/lib/monday/sync";
+import { exigirAdmin } from "@/lib/adminApi";
 
 export const maxDuration = 120;
 
@@ -34,5 +35,23 @@ export async function GET(request: Request) {
     const msg = err instanceof Error ? err.message : "Erro inesperado";
     console.error(`[sync-bugs] falhou: ${msg}`);
     return NextResponse.json({ ok: false, error: "Falha na sincronização." }, { status: 500 });
+  }
+}
+
+// Botão "Sincronizar agora" da página de bugs: só administradores logados.
+// Usa o token da sessão (fetchAdmin), sem precisar do CRON_SECRET.
+export async function POST(request: Request) {
+  const negado = await exigirAdmin(request);
+  if (negado) return negado;
+
+  try {
+    const r = await sincronizarBugs(false);
+    console.info(`[sync-bugs] manual ok modo=${r.modo} bugs=${r.bugsLidos} tickets=${r.ticketsLidos} chamadas=${r.chamadasApi}`);
+    return NextResponse.json({ ok: true, ...r });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.slice(0, 300) : "Erro inesperado";
+    console.error(`[sync-bugs] manual falhou: ${msg}`);
+    // admin vê o motivo (ex.: coluna não encontrada no quadro), para poder corrigir
+    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
 }
