@@ -11,7 +11,7 @@ import { fetchAdmin } from "@/lib/fetchAdmin";
 import LogoInicio from "@/components/LogoInicio";
 import { Tabela } from "@/components/BugsCentral";
 import {
-  carregarBugsAbertos, ultimaSincronizacao, limparResumoBugs, formatarDataHora, corImpacto, ehGrave,
+  carregarBugsAbertos, ultimaSincronizacao, limparResumoBugs, formatarDataHora, corImpacto, ehGrave, ordemImpacto,
   type Bug, type VinculoBug,
 } from "@/lib/bugs";
 
@@ -39,6 +39,8 @@ export default function PainelBugs() {
   const [escopo, setEscopo] = useState<"carteira" | "todas">("todas");
   const [cluster, setCluster] = useState("");
   const [verTodas, setVerTodas] = useState(false);
+  // Card do topo aberto: mostra a lista do que está sendo contado nele
+  const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
   const [ehAdmin, setEhAdmin] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
   const [avisoSync, setAvisoSync] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -121,7 +123,7 @@ export default function PainelBugs() {
     const multiCentrais = bugs
       .map(b => ({ bug: b, n: matrizesPorBug.get(b.item_id)?.size ?? 0 }))
       .filter(x => x.n > 1).sort((a, b) => b.n - a.n);
-    const bugsGerais = bugs.filter(b => !matrizesPorBug.has(b.item_id)).length;
+    const bugsGerais = bugs.filter(b => !matrizesPorBug.has(b.item_id));
     return { linhas, semCadastro: codigosSemCadastro.size, multiCentrais, bugsGerais };
   }, [clientes, bugs, vinculos]);
 
@@ -130,6 +132,15 @@ export default function PainelBugs() {
   const bugsFiltrados = new Set(filtradas.flatMap(l => l.bugs.map(b => b.item_id)));
   const foraFiltrados = new Set(filtradas.flatMap(l => l.bugs.filter(b => b.fora_do_prazo).map(b => b.item_id)));
   const visiveis = verTodas ? filtradas : filtradas.slice(0, 15);
+
+  // Para o card "Bugs em aberto": cada bug com as centrais filtradas que ele afeta
+  const bugsComCentrais = [...bugsFiltrados].map(id => {
+    const doBug = filtradas.filter(l => l.bugs.some(b => b.item_id === id));
+    return { bug: doBug[0].bugs.find(b => b.item_id === id)!, centrais: doBug.map(l => l.cliente) };
+  }).sort((a, b) => b.centrais.length - a.centrais.length || ordemImpacto(a.bug.impacto) - ordemImpacto(b.bug.impacto));
+
+  const alternar = (d: Detalhe) => setDetalhe(atual => (atual === d ? null : d));
+  const abrirCentral = (id: string) => router.push(`/clients/${id}?aba=bugs`);
 
   const botao = (ativo: boolean) =>
     `px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${ativo ? "bg-blue-600 text-white" : "bg-white text-gray-600 border border-slate-200 hover:bg-slate-50"}`;
@@ -185,11 +196,75 @@ export default function PainelBugs() {
         ) : (
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <Kpi rotulo="Bugs em aberto" valor={bugsFiltrados.size} nota="nas centrais filtradas" />
-              <Kpi rotulo="Centrais afetadas" valor={filtradas.length} nota="filiais somadas na matriz" />
-              <Kpi rotulo="Fora do prazo" valor={foraFiltrados.size} nota="prazo da área técnica" alerta />
-              <Kpi rotulo="Bugs gerais" valor={bugsGerais} nota="sem central ligada" />
+              <Kpi rotulo="Bugs em aberto" valor={bugsFiltrados.size} nota="nas centrais filtradas" aberto={detalhe === "abertos"} onClick={() => alternar("abertos")} />
+              <Kpi rotulo="Centrais afetadas" valor={filtradas.length} nota="filiais somadas na matriz" aberto={detalhe === "centrais"} onClick={() => alternar("centrais")} />
+              <Kpi rotulo="Fora do prazo" valor={foraFiltrados.size} nota="prazo da área técnica" alerta aberto={detalhe === "fora"} onClick={() => alternar("fora")} />
+              <Kpi rotulo="Bugs gerais" valor={bugsGerais.length} nota="sem central ligada" aberto={detalhe === "gerais"} onClick={() => alternar("gerais")} />
             </div>
+
+            {detalhe && (
+              <section className="bg-white dark:bg-slate-50 rounded-2xl border border-blue-200 shadow-sm p-6">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div>
+                    <h2 className="font-medium text-gray-900">{TITULOS[detalhe].titulo}</h2>
+                    <p className="text-xs text-gray-400 mt-0.5">{TITULOS[detalhe].nota}</p>
+                  </div>
+                  <button onClick={() => setDetalhe(null)} className="text-sm text-gray-400 hover:text-gray-600 px-2 py-1" aria-label="Fechar lista">✕</button>
+                </div>
+
+                {detalhe === "abertos" && (
+                  <Lista vazia={bugsComCentrais.length === 0}>
+                    {bugsComCentrais.map(({ bug, centrais }) => (
+                      <li key={bug.item_id} className="py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium text-gray-900">{bug.nome}</p>
+                          <Selo classe={corImpacto(bug.impacto)} texto={bug.impacto ?? "—"} />
+                          {bug.fora_do_prazo && <Selo classe="bg-red-100 text-red-700" texto="Fora do prazo" />}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {centrais.map(c => (
+                            <button key={c.id} onClick={() => abrirCentral(c.id)} className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 hover:bg-blue-100 hover:text-blue-700">
+                              {c.marca}
+                            </button>
+                          ))}
+                        </div>
+                      </li>
+                    ))}
+                  </Lista>
+                )}
+
+                {detalhe === "centrais" && (
+                  <Lista vazia={filtradas.length === 0}>
+                    {filtradas.map(l => (
+                      <LinhaCentral key={l.cliente.id} cliente={l.cliente} onClick={() => abrirCentral(l.cliente.id)}
+                        direita={`${l.bugs.length} bug${l.bugs.length > 1 ? "s" : ""}`} />
+                    ))}
+                  </Lista>
+                )}
+
+                {detalhe === "fora" && (
+                  <Lista vazia={filtradas.every(l => l.foraPrazo === 0)}>
+                    {filtradas.filter(l => l.foraPrazo > 0).sort((a, b) => b.foraPrazo - a.foraPrazo).map(l => (
+                      <LinhaCentral key={l.cliente.id} cliente={l.cliente} onClick={() => abrirCentral(l.cliente.id)}
+                        direita={`${l.foraPrazo} fora do prazo`} alerta
+                        abaixo={l.bugs.filter(b => b.fora_do_prazo).map(b => b.nome).join(" · ")} />
+                    ))}
+                  </Lista>
+                )}
+
+                {detalhe === "gerais" && (
+                  <Lista vazia={bugsGerais.length === 0}>
+                    {[...bugsGerais].sort((a, b) => ordemImpacto(a.impacto) - ordemImpacto(b.impacto)).map(b => (
+                      <li key={b.item_id} className="py-3 flex flex-wrap items-center gap-2">
+                        <p className="text-sm text-gray-900">{b.nome}</p>
+                        <Selo classe={corImpacto(b.impacto)} texto={b.impacto ?? "—"} />
+                        {b.status_correcao && <span className="text-xs text-gray-400">{b.status_correcao}</span>}
+                      </li>
+                    ))}
+                  </Lista>
+                )}
+              </section>
+            )}
 
             <section className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
               <h2 className="font-medium text-gray-900">Centrais com bugs em aberto</h2>
@@ -253,12 +328,56 @@ export default function PainelBugs() {
   );
 }
 
-function Kpi({ rotulo, valor, nota, alerta }: { rotulo: string; valor: number; nota: string; alerta?: boolean }) {
+type Detalhe = "abertos" | "centrais" | "fora" | "gerais";
+
+const TITULOS: Record<Detalhe, { titulo: string; nota: string }> = {
+  abertos: { titulo: "Bugs em aberto", nota: "Cada bug com as centrais que ele afeta. Clique numa central para abrir o perfil." },
+  centrais: { titulo: "Centrais afetadas", nota: "Centrais com pelo menos um bug em aberto, já somando as filiais na matriz." },
+  fora: { titulo: "Centrais com bugs fora do prazo", nota: "Bugs que passaram do prazo definido pela área técnica." },
+  gerais: { titulo: "Bugs gerais", nota: "Bugs em aberto sem ticket de nenhuma central (em geral, achados internos que podem afetar todos)." },
+};
+
+function Kpi({ rotulo, valor, nota, alerta, aberto, onClick }: {
+  rotulo: string; valor: number; nota: string; alerta?: boolean; aberto: boolean; onClick: () => void;
+}) {
   return (
-    <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-4">
+    <button
+      onClick={onClick}
+      aria-expanded={aberto}
+      className={`text-left bg-white dark:bg-slate-50 rounded-2xl border shadow-sm p-4 transition-colors hover:border-blue-300 ${aberto ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-200/80"}`}
+    >
       <p className="text-xs text-gray-500">{rotulo}</p>
       <p className={`text-3xl font-semibold mt-1 ${alerta && valor > 0 ? "text-red-600" : "text-gray-900"}`}>{valor}</p>
       <p className="text-xs text-gray-400 mt-0.5">{nota}</p>
-    </div>
+      <p className="text-xs text-blue-600 mt-2">{aberto ? "Fechar lista" : "Ver lista"}</p>
+    </button>
+  );
+}
+
+function Lista({ vazia, children }: { vazia: boolean; children: React.ReactNode }) {
+  if (vazia) return <p className="text-sm text-gray-500 py-4 text-center">Nada para mostrar neste filtro.</p>;
+  return <ul className="divide-y divide-slate-100 max-h-[480px] overflow-y-auto">{children}</ul>;
+}
+
+function Selo({ classe, texto }: { classe: string; texto: string }) {
+  return <span className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${classe}`}>{texto}</span>;
+}
+
+function LinhaCentral({ cliente, direita, abaixo, alerta, onClick }: {
+  cliente: ClienteResumo; direita: string; abaixo?: string; alerta?: boolean; onClick: () => void;
+}) {
+  return (
+    <li>
+      <button onClick={onClick} className="w-full flex items-center justify-between gap-4 py-3 text-left group">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-gray-900 group-hover:text-blue-600 truncate">{cliente.marca}</p>
+          <p className="text-xs text-gray-400">
+            Código {cliente.bandeira}{cliente.cluster ? ` · Cluster ${cliente.cluster}` : ""}{cliente.plano ? ` · ${cliente.plano}` : ""}
+          </p>
+          {abaixo && <p className="text-xs text-gray-500 mt-1">{abaixo}</p>}
+        </div>
+        <span className={`text-sm font-medium shrink-0 ${alerta ? "text-red-600" : "text-gray-700"}`}>{direita}</span>
+      </button>
+    </li>
   );
 }
