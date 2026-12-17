@@ -6,7 +6,8 @@ import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import LogoInicio from "@/components/LogoInicio";
 
-const REQUIRED_FIELDS = ["bandeira", "marca", "csm"];
+// CSM não é obrigatório: cliente sem CSM (ou com CSM não encontrado) entra sem responsável.
+const REQUIRED_FIELDS = ["bandeira", "marca"];
 
 type ImportRow = {
   bandeira: string;
@@ -220,12 +221,15 @@ export default function ImportarPage() {
         analisadas.push({ ...row, acao: "atualizar", _existingId: existingId, _csmId: profile?.id ?? null });
       } else {
         const missing = REQUIRED_FIELDS.filter((f: string) => !row[f as keyof ImportRow]);
-        if (missing.length > 0 || !profile) {
-          analisadas.push({ ...row, acao: "ignorar", motivo: !profile ? "CSM não encontrado" : "Campos obrigatórios faltando" });
+        if (missing.length > 0) {
+          analisadas.push({ ...row, acao: "ignorar", motivo: "Sem código ou nome da central" });
           continue;
         }
         bandeirasNaPlanilha.push(row.bandeira);
-        analisadas.push({ ...row, acao: "adicionar", _csmId: profile.id });
+        analisadas.push({
+          ...row, acao: "adicionar", _csmId: profile?.id ?? null,
+          motivo: profile ? undefined : (row.csm ? `CSM "${row.csm}" não encontrado · entra sem CSM` : "entra sem CSM"),
+        });
       }
     }
 
@@ -297,11 +301,12 @@ export default function ImportarPage() {
         if (row.telefone) o.telefone = row.telefone;
         if (row.email) o.email = row.email;
         paraAtualizar.push({ row, obj: o });
-      } else if (row.acao === "adicionar" && row._csmId) {
+      } else if (row.acao === "adicionar") {
         const o: Record<string, string> = {
           marca: row.marca ?? "", bandeira: row.bandeira, operacao: row.operacao ?? "",
-          csm_id: row._csmId, status: "ativo",
+          status: "ativo",
         };
+        if (row._csmId) o.csm_id = row._csmId;
         if (row.cluster) o.cluster = row.cluster;
         if (row.plano) o.plano = row.plano;
         if (row.rede) o.rede = row.rede;
