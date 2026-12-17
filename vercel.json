@@ -1,0 +1,7 @@
+{
+  "crons": [
+    { "path": "/api/sync-bugs?turno=manha", "schedule": "0 11 * * *" },
+    { "path": "/api/sync-bugs?turno=tarde", "schedule": "0 17 * * *" },
+    { "path": "/api/sync-bugs?modo=completo", "schedule": "0 8 * * 0" }
+  ]
+}

@@ -22,7 +22,8 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
 
-  const publicPaths = ["/login", "/reset-password", "/auth/callback"];
+  // /api/sync-bugs é chamada pelo agendador da Vercel (sem login); a própria rota exige o CRON_SECRET.
+  const publicPaths = ["/login", "/reset-password", "/auth/callback", "/api/sync-bugs"];
   const isPublic = publicPaths.some(p => request.nextUrl.pathname.startsWith(p));
 
   if (!user && !isPublic) {

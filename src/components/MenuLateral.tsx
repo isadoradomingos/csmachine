@@ -106,6 +106,16 @@ export default function MenuLateral() {
                 </svg>
                 Início
               </button>
+              <button
+                onClick={() => { setAberto(false); router.push("/bugs"); }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-slate-100 transition-colors text-left"
+              >
+                <svg className="h-4 w-4 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="8" y="6" width="8" height="14" rx="4" />
+                  <path d="M12 6V3M8 10H4M16 10h4M8 15H4M16 15h4M9 4l1.5 2M15 4l-1.5 2" />
+                </svg>
+                Bugs nas centrais
+              </button>
               {roles.includes("admin") && (
                 <button
                   onClick={() => { setAberto(false); router.push("/admin"); }}
