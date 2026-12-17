@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import type { UserRole } from "@/lib/types";
 import { useRouter } from "next/navigation";
-import RankingCsm from "@/components/RankingCsm";
 import SeletorArea, { type Area } from "@/components/SeletorArea";
 import AreasPermissoes from "@/components/AreasPermissoes";
 import GerenciarTiposContato from "@/components/GerenciarTiposContato";
@@ -50,12 +49,11 @@ function papeis(carteira: boolean, admin: boolean): string[] {
   return [...(carteira ? ["csm"] : []), ...(admin ? ["admin"] : [])];
 }
 
-// Conteúdo da aba "Admin" do início (só aparece para admin).
+// Conteúdo da página Admin (aberta pelo menu lateral, só para admin).
 export default function PainelAdmin() {
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [naoAdmin, setNaoAdmin] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const formVazio = { full_name: "", email: "", area_id: "", carteira: true, admin: false, monthly_goal: 49 };
   const [inviteForm, setInviteForm] = useState(formVazio);
@@ -83,7 +81,7 @@ export default function PainelAdmin() {
     const { data: roles } = await supabase.from("user_roles").select("user_id, role");
 
     const isAdmin = (roles ?? []).some((r: UserRole) => r.user_id === user.id && r.role === "admin");
-    if (!isAdmin) { setNaoAdmin(true); setLoading(false); return; }
+    if (!isAdmin) { router.push("/dashboard"); return; }
 
     // Todos os perfis (inclusive usuários de outras áreas, sem carteira nem admin)
     const { data: profiles } = await supabase.from("profiles").select("*").order("full_name");
@@ -288,7 +286,6 @@ export default function PainelAdmin() {
       : users.filter(u => u.area_id === filtroArea);
   const roleColor = (role: string) => role === "admin" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700";
 
-  if (naoAdmin) return null;
   if (loading) return <p className="text-slate-400 text-sm text-center py-10">Carregando...</p>;
 
   return (
@@ -312,8 +309,7 @@ export default function PainelAdmin() {
             </div>
           </div>
 
-            {/* Ranking de CSMs (com filtro próprio) */}
-            <RankingCsm />
+
 
             {/* Gestão de usuários */}
             <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">

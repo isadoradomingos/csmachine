@@ -15,7 +15,6 @@ import SeloBug from "@/components/SeloBug";
 import { FilaPriorizacao } from "@/components/FilaPriorizacao";
 import MenuLateral from "@/components/MenuLateral";
 import LogoInicio from "@/components/LogoInicio";
-import PainelAdmin from "@/components/PainelAdmin";
 import ResumoGeral from "@/components/ResumoGeral";
 import EscolherAreaPrimeiroAcesso from "@/components/EscolherAreaPrimeiroAcesso";
 
@@ -36,7 +35,6 @@ function DashboardInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const csmParam = searchParams.get("csm");
-  const abaParam = searchParams.get("aba");
   const [viewingOther, setViewingOther] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -44,14 +42,13 @@ function DashboardInner() {
   const [search, setSearch] = useState("");
   // Aba inicial: painel geral para todos. Quem tem carteira pode preferir abrir nela
   // (o app lembra a última escolha entre Painel geral e Minha carteira neste navegador).
-  const [abaAtiva, setAbaAtiva] = useState<"geral" | "carteira" | "exportar" | "admin">(csmParam ? "carteira" : abaParam === "admin" ? "admin" : "geral");
+  const [abaAtiva, setAbaAtiva] = useState<"geral" | "carteira" | "exportar">(csmParam ? "carteira" : "geral");
   const [temCarteira, setTemCarteira] = useState(false);
-  const [ehAdminLogado, setEhAdminLogado] = useState(false);
-  const abaDefinida = useRef(Boolean(csmParam) || abaParam === "admin");
+  const abaDefinida = useRef(Boolean(csmParam));
 
-  function escolherAba(aba: "geral" | "carteira" | "exportar" | "admin") {
+  function escolherAba(aba: "geral" | "carteira" | "exportar") {
     setAbaAtiva(aba);
-    if ((aba === "geral" || aba === "carteira") && !csmParam) {
+    if (aba !== "exportar" && !csmParam) {
       try { localStorage.setItem("crm_aba_inicial", aba); } catch {}
     }
   }
@@ -102,7 +99,6 @@ function DashboardInner() {
     // (ou para o admin que veio ver a carteira de alguém com ?csm=).
     const comCarteira = ehCsm || Boolean(csmParam && ehAdmin);
     setTemCarteira(comCarteira);
-    setEhAdminLogado(listaRoles.includes("admin"));
     if (!abaDefinida.current) {
       abaDefinida.current = true;
       let preferida: string | null = null;
@@ -345,7 +341,7 @@ function DashboardInner() {
             Você está vendo a carteira de <span className="font-semibold">{profile?.full_name}</span> como administrador.
           </span>
           <button
-            onClick={() => { window.location.href = "/dashboard?aba=admin"; }}
+            onClick={() => router.push("/admin")}
             className="text-xs bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg transition-colors font-medium"
           >
             ← Voltar ao Painel de Gestão
@@ -360,7 +356,6 @@ function DashboardInner() {
             { id: "geral", label: "Painel geral", mostrar: true },
             { id: "carteira", label: viewingOther ? "Carteira" : "Minha carteira", mostrar: temCarteira },
             { id: "exportar", label: "Exportar", mostrar: temCarteira },
-            { id: "admin", label: "Admin", mostrar: ehAdminLogado && !viewingOther },
           ] as const).filter(aba => aba.mostrar).map(aba => (
             <button
               key={aba.id}
@@ -649,8 +644,6 @@ function DashboardInner() {
             percepcaoPorCliente={percepcaoPorCliente}
           />
         )}
-
-        {abaAtiva === "admin" && ehAdminLogado && <PainelAdmin />}
 
         {/* Fila oculta: monta sempre para calcular o nº de críticos do card (sem exibir) */}
         {temCarteira && (

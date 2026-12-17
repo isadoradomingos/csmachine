@@ -118,7 +118,7 @@ export default function MenuLateral() {
               </button>
               {roles.includes("admin") && (
                 <button
-                  onClick={() => { setAberto(false); router.push("/dashboard?aba=admin"); }}
+                  onClick={() => { setAberto(false); router.push("/admin"); }}
                   className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-slate-100 transition-colors text-left"
                 >
                   <svg className="h-4 w-4 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
