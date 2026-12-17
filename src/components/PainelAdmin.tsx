@@ -306,12 +306,6 @@ export default function PainelAdmin() {
               >
                 ♥ Atualizar health score
               </button>
-              <button
-                onClick={() => router.push("/admin/clusters")}
-                className="text-sm px-4 py-2.5 rounded-lg bg-slate-700 text-white font-medium hover:bg-slate-800 transition-colors"
-              >
-                ◆ Atualizar clusters
-              </button>
             </div>
           </div>
 
