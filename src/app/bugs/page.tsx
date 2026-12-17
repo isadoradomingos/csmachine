@@ -61,8 +61,6 @@ export default function PainelBugs() {
         }
         const [dados, ultima] = await Promise.all([carregarBugsAbertos(), ultimaSincronizacao()]);
         setClientes(lista); setBugs(dados.bugs); setVinculos(dados.vinculos); setSync(ultima);
-        // quem tem carteira abre direto nela
-        if (lista.some(c => c.csm_id === user.id)) setEscopo("carteira");
       } catch {
         setErro("Não foi possível carregar os bugs agora.");
       } finally {
@@ -171,8 +169,8 @@ export default function PainelBugs() {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setEscopo("carteira")} className={botao(escopo === "carteira")}>Minha carteira</button>
           <button onClick={() => setEscopo("todas")} className={botao(escopo === "todas")}>Todas as centrais</button>
+          <button onClick={() => setEscopo("carteira")} className={botao(escopo === "carteira")}>Minha carteira</button>
           <span className="w-px bg-slate-300 mx-1" aria-hidden="true" />
           <button onClick={() => setCluster("")} className={botao(cluster === "")}>Todos os clusters</button>
           {CLUSTERS.map(c => (
