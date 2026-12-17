@@ -66,7 +66,7 @@ export default function HealthScorePage() {
     <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
       <header className="bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
         <h1 className="font-semibold text-gray-900">Health Score</h1>
-        <button onClick={() => router.push("/admin")} className="text-sm text-gray-500 hover:text-gray-700">← Voltar ao admin</button>
+        <button onClick={() => router.push("/dashboard?aba=admin")} className="text-sm text-gray-500 hover:text-gray-700">← Voltar ao admin</button>
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-8 space-y-6">
