@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import CardBugsAbertos from "@/components/CardBugsAbertos";
 
 // Números gerais da base de clientes, para todas as áreas (não depende de carteira).
 type Numeros = {
@@ -52,7 +53,7 @@ export default function ResumoGeral() {
   const dataNotaBr = n.dataNota ? n.dataNota.split("-").reverse().join("/") : null;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
       <Card titulo="Clientes ativos" valor={n.ativos} dica="na base toda" />
       <Card titulo="Contatos no mês" valor={n.contatosMes} dica="registrados por todas as áreas" />
       <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm px-5 py-4">
@@ -71,6 +72,7 @@ export default function ResumoGeral() {
           de 0 a 100{dataNotaBr ? ` · importação de ${dataNotaBr}` : ""}{variacao !== null ? " · vs. anterior" : ""}
         </p>
       </div>
+      <CardBugsAbertos />
     </div>
   );
 }
