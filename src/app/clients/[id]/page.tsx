@@ -8,6 +8,7 @@ import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 import MenuLateral from "@/components/MenuLateral";
 import LogoInicio from "@/components/LogoInicio";
+import BugsCentral from "@/components/BugsCentral";
 import { usePermissao } from "@/lib/usePermissao";
 import { useTiposContato } from "@/lib/tiposContato";
 
@@ -249,7 +250,9 @@ export default function ClientPage() {
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
-  const [activeTab, setActiveTab] = useState<"contatos" | "health" | "historico">("contatos");
+  const [activeTab, setActiveTab] = useState<"contatos" | "health" | "bugs" | "historico">(
+    searchParams.get("aba") === "bugs" ? "bugs" : "contatos"
+  );
   const [healthScore, setHealthScore] = useState<{ score: number | null; banda: string; nps: number | null; suporte: number | null; saude_filiais: number | null; operacao: string; rede: string; n_centrais: number | null } | null>(null);
   const [centraisRede, setCentraisRede] = useState<CentralHS[]>([]);
   const [centralExpandida, setCentralExpandida] = useState<string | null>(null);
@@ -838,12 +841,15 @@ export default function ClientPage() {
           </div>
         )}
         <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="flex border-b border-slate-200/60">
+          <div className="flex border-b border-slate-200/60 overflow-x-auto">
             <button onClick={() => setActiveTab("contatos")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "contatos" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
               Registro de Contatos
             </button>
             <button onClick={() => setActiveTab("health")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "health" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
               Health Score
+            </button>
+            <button onClick={() => setActiveTab("bugs")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "bugs" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
+              Bugs
             </button>
             <button onClick={() => setActiveTab("historico")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "historico" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
               Histórico de Registros
@@ -1058,6 +1064,9 @@ export default function ClientPage() {
             )}
 
             {/* Histórico de Registros */}
+            {/* Bugs (Monday, só leitura) */}
+            {activeTab === "bugs" && <BugsCentral bandeira={client.bandeira} />}
+
             {activeTab === "historico" && (
               <>
                 {audit.length === 0 ? (

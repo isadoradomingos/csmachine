@@ -1,0 +1,114 @@
+// Leitura dos bugs sincronizados do Monday (tabelas monday_*), pelo navegador.
+// As tabelas são só leitura para usuários logados (RLS).
+
+import { supabase } from "@/lib/supabase";
+
+export type Bug = {
+  item_id: number;
+  nome: string;
+  grupo: string | null;
+  status_correcao: string | null;
+  impacto: string | null;
+  modulo: string | null;
+  prazo_dias: number | null;
+  fora_do_prazo: boolean | null;
+  dias_em_aberto: number | null;
+  data_insercao: string | null;
+  data_correcao: string | null;
+  em_aberto: boolean;
+};
+
+export type VinculoBug = {
+  bug_item_id: number;
+  ticket_item_id: number;
+  numero_ticket: string | null;
+  bandeira: string;
+  bandeira_matriz: string;
+  cliente_notificado: boolean;
+};
+
+const CAMPOS_BUG =
+  "item_id, nome, grupo, status_correcao, impacto, modulo, prazo_dias, fora_do_prazo, dias_em_aberto, data_insercao, data_correcao, em_aberto";
+const CAMPOS_VINCULO = "bug_item_id, ticket_item_id, numero_ticket, bandeira, bandeira_matriz, cliente_notificado";
+
+// Ordem de gravidade do campo Impacto do Monday (menor = mais grave)
+const ORDEM_IMPACTO: Record<string, number> = {
+  "Crítico (PME)": 0, "Grave (PME)": 1, Alto: 2, "Médio": 3, Baixo: 4, "Muito Baixo": 5,
+};
+export const ordemImpacto = (i: string | null) => ORDEM_IMPACTO[i ?? ""] ?? 9;
+export const ehGrave = (i: string | null) => ordemImpacto(i) <= 1;
+
+export function corImpacto(i: string | null): string {
+  const o = ordemImpacto(i);
+  if (o <= 1) return "bg-red-100 text-red-700";
+  if (o === 2) return "bg-amber-100 text-amber-700";
+  return "bg-slate-100 text-slate-600";
+}
+
+/** Busca todas as linhas, de 1000 em 1000 (limite padrão do Supabase). */
+async function todas<T>(montar: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const saida: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await montar(de, de + 999);
+    if (error) throw new Error(error.message);
+    saida.push(...(data ?? []));
+    if (!data || data.length < 1000) return saida;
+  }
+}
+
+export async function carregarBugsAbertos(): Promise<{ bugs: Bug[]; vinculos: VinculoBug[] }> {
+  const bugs = await todas<Bug>((de, ate) =>
+    supabase.from("monday_bugs").select(CAMPOS_BUG).eq("em_aberto", true).order("item_id").range(de, ate));
+  const ids = bugs.map(b => b.item_id);
+  const vinculos: VinculoBug[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const parte = ids.slice(i, i + 200);
+    vinculos.push(...await todas<VinculoBug>((de, ate) =>
+      supabase.from("monday_bug_centrais").select(CAMPOS_VINCULO).in("bug_item_id", parte).order("bug_item_id").range(de, ate)));
+  }
+  return { bugs, vinculos };
+}
+
+/** Bugs de uma central (ou de toda a rede, quando o código é da matriz). */
+export async function carregarBugsDaCentral(bandeira: string): Promise<{ bugs: Bug[]; vinculos: VinculoBug[] }> {
+  const codigo = bandeira.trim();
+  if (!/^\d+$/.test(codigo)) return { bugs: [], vinculos: [] };
+  const vinculos = await todas<VinculoBug>((de, ate) =>
+    supabase.from("monday_bug_centrais").select(CAMPOS_VINCULO)
+      .or(`bandeira.eq.${codigo},bandeira_matriz.eq.${codigo}`).order("bug_item_id").range(de, ate));
+  const ids = [...new Set(vinculos.map(v => v.bug_item_id))];
+  const bugs: Bug[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.from("monday_bugs").select(CAMPOS_BUG).in("item_id", ids.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    bugs.push(...((data ?? []) as Bug[]));
+  }
+  return { bugs, vinculos };
+}
+
+/** Quantas centrais (por matriz) cada bug afeta, entre todos os vínculos. */
+export async function contarCentraisPorBug(ids: number[]): Promise<Map<number, number>> {
+  const mapa = new Map<number, Set<string>>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const parte = ids.slice(i, i + 200);
+    const linhas = await todas<{ bug_item_id: number; bandeira_matriz: string }>((de, ate) =>
+      supabase.from("monday_bug_centrais").select("bug_item_id, bandeira_matriz").in("bug_item_id", parte).order("bug_item_id").range(de, ate));
+    for (const l of linhas) {
+      if (!mapa.has(l.bug_item_id)) mapa.set(l.bug_item_id, new Set());
+      mapa.get(l.bug_item_id)!.add(l.bandeira_matriz);
+    }
+  }
+  return new Map([...mapa].map(([k, v]) => [k, v.size]));
+}
+
+export async function ultimaSincronizacao(): Promise<string | null> {
+  const { data } = await supabase
+    .from("monday_sync_runs").select("terminado_em")
+    .eq("ok", true).order("terminado_em", { ascending: false }).limit(1);
+  return (data?.[0] as { terminado_em: string } | undefined)?.terminado_em ?? null;
+}
+
+export function formatarDataHora(iso: string | null): string {
+  if (!iso) return "ainda não sincronizado";
+  return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
