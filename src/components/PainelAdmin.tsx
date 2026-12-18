@@ -9,32 +9,6 @@ import AreasPermissoes from "@/components/AreasPermissoes";
 import GerenciarTiposContato from "@/components/GerenciarTiposContato";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 
-// Caixa que mostra a senha provisória gerada, com botão de copiar.
-function SenhaProvisoria({ senha, email }: { senha: string; email?: string }) {
-  const [copiado, setCopiado] = useState(false);
-  return (
-    <div className="text-left bg-amber-50 border border-amber-200 rounded-lg px-3 py-3 space-y-2">
-      <p className="text-xs text-amber-800">
-        Passe estes dados para a pessoa por um canal seguro (ex.: mensagem direta). A senha não aparece de novo depois que esta janela fechar.
-      </p>
-      {email && <p className="text-sm text-gray-700"><span className="text-gray-500">Login:</span> {email}</p>}
-      <div className="flex items-center gap-2">
-        <code className="flex-1 text-base font-mono font-semibold text-gray-900 bg-white border border-amber-200 rounded px-2 py-1 select-all">{senha}</code>
-        <button
-          type="button"
-          onClick={async () => {
-            try { await navigator.clipboard.writeText(senha); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch {}
-          }}
-          className="text-xs px-3 py-1.5 rounded-lg border border-amber-300 text-amber-800 hover:bg-amber-100"
-        >
-          {copiado ? "Copiado!" : "Copiar"}
-        </button>
-      </div>
-      <p className="text-xs text-amber-800">Depois de entrar, ela troca a senha em Menu → Trocar senha.</p>
-    </div>
-  );
-}
-
 type User = {
   id: string;
   full_name: string;
@@ -62,17 +36,9 @@ export default function PainelAdmin() {
   const [areas, setAreas] = useState<Area[]>([]);
   const [filtroArea, setFiltroArea] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [resendStatus, setResendStatus] = useState<"idle" | "success" | "error">("idle");
-  const [resendError, setResendError] = useState("");
   const [inviting, setInviting] = useState(false);
   const [inviteStatus, setInviteStatus] = useState<"idle" | "success" | "error">("idle");
   const [inviteError, setInviteError] = useState("");
-  const [inviteModo, setInviteModo] = useState<"email" | "senha">("email");
-  const [limiteEmail, setLimiteEmail] = useState(false);
-  const [senhaGerada, setSenhaGerada] = useState<{ senha: string; email: string } | null>(null);
-  const [gerandoSenha, setGerandoSenha] = useState(false);
-  const [senhaEdit, setSenhaEdit] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -111,11 +77,11 @@ export default function PainelAdmin() {
     load();
   }, [load]);
 
-  async function enviarCadastro(modo: "email" | "senha") {
+  async function handleInvite(e: React.FormEvent) {
+    e.preventDefault();
     setInviting(true);
     setInviteStatus("idle");
     setInviteError("");
-    setLimiteEmail(false);
 
     const res = await fetchAdmin("/api/invite", {
       full_name: inviteForm.full_name,
@@ -123,45 +89,20 @@ export default function PainelAdmin() {
       area_id: inviteForm.area_id || null,
       roles: papeis(inviteForm.carteira, inviteForm.admin),
       monthly_goal: inviteForm.monthly_goal,
-      modo,
     });
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
       setInviteStatus("error");
       setInviteError(data.error ?? "Erro ao cadastrar usuário");
-      setLimiteEmail(Boolean(data.limite_email));
       setInviting(false);
       return;
     }
 
-    setSenhaGerada(data.senha_provisoria ? { senha: data.senha_provisoria, email: inviteForm.email.trim() } : null);
     setInviteStatus("success");
     setInviting(false);
     setInviteForm(formVazio);
     await load();
-  }
-
-  function handleInvite(e: React.FormEvent) {
-    e.preventDefault();
-    enviarCadastro(inviteModo);
-  }
-
-  async function handleGerarSenha() {
-    if (!editUser) return;
-    if (!confirm(`Gerar uma nova senha provisória para ${editUser.full_name}? A senha atual deixa de funcionar.`)) return;
-    setGerandoSenha(true);
-    setResendStatus("idle");
-    setResendError("");
-    const res = await fetchAdmin("/api/senha-provisoria", { user_id: editUser.id });
-    const data = await res.json().catch(() => ({}));
-    setGerandoSenha(false);
-    if (!res.ok) {
-      setResendStatus("error");
-      setResendError(data.error ?? "Erro ao gerar senha provisória");
-      return;
-    }
-    setSenhaEdit(data.senha_provisoria);
   }
 
   async function abrirEdicao(u: User) {
@@ -177,29 +118,6 @@ export default function PainelAdmin() {
       admin: u.roles.includes("admin"),
     });
     setEditUser(u);
-    setResendStatus("idle");
-    setResendError("");
-    setSenhaEdit(null);
-  }
-
-  async function handleResendInvite() {
-    if (!editUser) return;
-    setResending(true);
-    setResendStatus("idle");
-    setResendError("");
-
-    const res = await fetchAdmin("/api/resend-invite", { user_id: editUser.id });
-    const data = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      setResendStatus("error");
-      setResendError(data.error ?? "Erro ao reenviar e-mail");
-      setResending(false);
-      return;
-    }
-
-    setResendStatus("success");
-    setResending(false);
   }
 
   async function handleSaveEdit(e: React.FormEvent) {
@@ -329,7 +247,7 @@ export default function PainelAdmin() {
                   </select>
                 )}
                 <button
-                  onClick={() => { setShowInvite(true); setInviteStatus("idle"); setInviteError(""); setLimiteEmail(false); setSenhaGerada(null); }}
+                  onClick={() => { setShowInvite(true); setInviteStatus("idle"); setInviteError(""); }}
                   className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
                 >
                   + Adicionar usuário
@@ -403,18 +321,9 @@ export default function PainelAdmin() {
             <h3 className="font-semibold text-gray-900 mb-4">Adicionar usuário</h3>
             {inviteStatus === "success" ? (
               <div className="text-center py-4 space-y-4">
-                {senhaGerada ? (
-                  <>
-                    <p className="text-green-600 font-medium">✓ Usuário criado!</p>
-                    <SenhaProvisoria senha={senhaGerada.senha} email={senhaGerada.email} />
-                  </>
-                ) : (
-                  <>
-                    <p className="text-green-600 font-medium">✓ Convite enviado!</p>
-                    <p className="text-sm text-gray-500">O usuário receberá um e-mail com as instruções de acesso.</p>
-                  </>
-                )}
-                <button onClick={() => { setShowInvite(false); setInviteStatus("idle"); setSenhaGerada(null); }} className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Fechar</button>
+                <p className="text-green-600 font-medium">✓ Usuário criado!</p>
+                <p className="text-sm text-gray-500">A pessoa já pode entrar em crmgaudium.vercel.app com Entrar com Google, usando este e-mail.</p>
+                <button onClick={() => { setShowInvite(false); setInviteStatus("idle"); }} className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Fechar</button>
               </div>
             ) : (
               <form onSubmit={handleInvite} className="space-y-4">
@@ -425,6 +334,7 @@ export default function PainelAdmin() {
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">E-mail</label>
                   <input type="email" value={inviteForm.email} onChange={e => setInviteForm({ ...inviteForm, email: e.target.value })} required className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="usuario@gaudium.com.br" />
+                  <p className="text-xs text-gray-400 mt-1">Só e-mails @gaudium.com.br. A pessoa entra com Entrar com Google.</p>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Área</label>
@@ -452,38 +362,15 @@ export default function PainelAdmin() {
                     )}
                   </div>
                 )}
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Como enviar o acesso</label>
-                  <div className="space-y-1.5">
-                    <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="radio" name="modo" checked={inviteModo === "email"} onChange={() => setInviteModo("email")} className="mt-0.5" />
-                      <span>Convite por e-mail <span className="text-xs text-gray-400">(a pessoa cria a própria senha)</span></span>
-                    </label>
-                    <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="radio" name="modo" checked={inviteModo === "senha"} onChange={() => setInviteModo("senha")} className="mt-0.5" />
-                      <span>Senha provisória, sem e-mail <span className="text-xs text-gray-400">(você repassa a senha)</span></span>
-                    </label>
-                  </div>
-                </div>
                 {inviteStatus === "error" && (
                   <div className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2 space-y-2">
                     <p>{inviteError}</p>
-                    {limiteEmail && (
-                      <button
-                        type="button"
-                        disabled={inviting}
-                        onClick={() => { setInviteModo("senha"); enviarCadastro("senha"); }}
-                        className="w-full rounded-lg bg-amber-500 text-white px-3 py-1.5 text-sm font-medium hover:bg-amber-600 disabled:opacity-50"
-                      >
-                        Criar com senha provisória
-                      </button>
-                    )}
                   </div>
                 )}
                 <div className="flex gap-3 pt-2">
                   <button type="button" onClick={() => setShowInvite(false)} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
                   <button type="submit" disabled={inviting} className="flex-1 rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
-                    {inviting ? "Enviando..." : inviteModo === "senha" ? "Criar usuário" : "Enviar convite"}
+                    {inviting ? "Criando..." : "Criar usuário"}
                   </button>
                 </div>
               </form>
@@ -505,36 +392,6 @@ export default function PainelAdmin() {
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">E-mail</label>
                 <input type="email" value={editForm.email} onChange={e => setEditForm({ ...editForm, email: e.target.value })} required className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                <div className="flex items-center justify-between gap-3 mt-2">
-                  <p className="text-xs text-gray-400">
-                    {resendStatus === "success" ? "E-mail reenviado!" : "Reenvia o convite ou o link de redefinição de senha."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleResendInvite}
-                    disabled={resending}
-                    className="text-xs text-blue-600 hover:text-blue-700 font-medium disabled:opacity-50 shrink-0"
-                  >
-                    {resending ? "Enviando..." : "Reenviar e-mail"}
-                  </button>
-                </div>
-                <div className="flex items-center justify-between gap-3 mt-1">
-                  <p className="text-xs text-gray-400">Sem e-mail: cria uma senha nova para você repassar.</p>
-                  <button
-                    type="button"
-                    onClick={handleGerarSenha}
-                    disabled={gerandoSenha}
-                    className="text-xs text-amber-600 hover:text-amber-700 font-medium disabled:opacity-50 shrink-0"
-                  >
-                    {gerandoSenha ? "Gerando..." : "Gerar senha provisória"}
-                  </button>
-                </div>
-                {resendStatus === "error" && (
-                  <p className="text-xs text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-2">{resendError}</p>
-                )}
-                {senhaEdit && (
-                  <div className="mt-2"><SenhaProvisoria senha={senhaEdit} email={editForm.email} /></div>
-                )}
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Área</label>

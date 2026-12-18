@@ -1,6 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { randomInt } from "crypto";
 
 // Uso só no servidor (rotas em /api): usa a service role, que ignora RLS.
 export const supabaseAdmin = createClient(
@@ -35,26 +34,9 @@ export async function exigirAdmin(request: Request): Promise<NextResponse | null
   return null;
 }
 
-// Senha provisória legível: sem caracteres parecidos (0/O, 1/l/I), com letras e números.
-export function gerarSenhaProvisoria(tamanho = 10): string {
-  const letras = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ";
-  const numeros = "23456789";
-  const todos = letras + numeros;
-  const chars = [letras[randomInt(letras.length)], numeros[randomInt(numeros.length)]];
-  while (chars.length < tamanho) chars.push(todos[randomInt(todos.length)]);
-  // embaralha
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
-  }
-  return chars.join("");
-}
+// Só e-mails da empresa entram no CRM (o login é só com Google).
+export const DOMINIO_PERMITIDO = "@gaudium.com.br";
 
-// O Supabase devolve esse erro quando o limite de e-mails por hora estoura.
-export function ehLimiteDeEmail(error: { message?: string; code?: string; status?: number }): boolean {
-  return (
-    error.code === "over_email_send_rate_limit" ||
-    error.status === 429 ||
-    /rate limit/i.test(error.message ?? "")
-  );
+export function emailDaEmpresa(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(DOMINIO_PERMITIDO);
 }

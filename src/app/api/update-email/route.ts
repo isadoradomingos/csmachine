@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabaseAdmin, exigirAdmin } from "@/lib/adminApi";
+import { supabaseAdmin, exigirAdmin, emailDaEmpresa } from "@/lib/adminApi";
 
 export async function POST(request: Request) {
   const negado = await exigirAdmin(request);
@@ -12,7 +12,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Campos obrigatórios faltando" }, { status: 400 });
     }
 
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(user_id, { email });
+    if (!emailDaEmpresa(String(email))) {
+      return NextResponse.json({ error: "Use um e-mail @gaudium.com.br." }, { status: 400 });
+    }
+
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(user_id, { email: String(email).trim(), email_confirm: true });
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });

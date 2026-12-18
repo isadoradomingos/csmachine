@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
-import { supabaseAdmin, exigirAdmin, gerarSenhaProvisoria, ehLimiteDeEmail } from "@/lib/adminApi";
+import { supabaseAdmin, exigirAdmin, emailDaEmpresa } from "@/lib/adminApi";
 
 // Procura um usuário do Auth pelo e-mail (a equipe é pequena, então uma página basta).
 async function buscarPorEmail(email: string): Promise<User | null> {
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (negado) return negado;
 
   try {
-    const { email: emailBruto, full_name, role, roles: rolesBrutos, area_id, monthly_goal, modo } = await request.json();
+    const { email: emailBruto, full_name, role, roles: rolesBrutos, area_id, monthly_goal } = await request.json();
     const email = String(emailBruto ?? "").trim();
 
     // Papéis de acesso: "csm" = tem carteira de clientes, "admin" = administrador.
@@ -25,62 +25,33 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Campos obrigatórios faltando" }, { status: 400 });
     }
 
+    if (!emailDaEmpresa(email)) {
+      return NextResponse.json({ error: "Use um e-mail @gaudium.com.br. O acesso ao CRM é só com a conta Google da Gaudium." }, { status: 400 });
+    }
+
+    // Cria a conta já confirmada, sem senha e sem mandar e-mail.
+    // No primeiro "Entrar com Google", o Supabase liga a conta Google a este usuário pelo e-mail.
     let userId: string;
-    let senhaProvisoria: string | null = null;
+    const { data, error } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      email_confirm: true,
+      user_metadata: { full_name },
+    });
 
-    if (modo === "senha") {
-      // Cria a conta já confirmada, com senha provisória, sem mandar e-mail nenhum.
-      senhaProvisoria = gerarSenhaProvisoria();
-      const { data, error } = await supabaseAdmin.auth.admin.createUser({
-        email,
-        password: senhaProvisoria,
-        email_confirm: true,
-        user_metadata: { full_name },
-      });
-
-      if (error) {
-        // Pode ser que um convite anterior tenha criado a conta e o e-mail não chegou.
-        // Só reaproveitamos se a pessoa nunca entrou no sistema.
-        const existente = await buscarPorEmail(email);
-        if (!existente) {
-          return NextResponse.json({ error: error.message }, { status: 400 });
-        }
-        if (existente.last_sign_in_at) {
-          return NextResponse.json(
-            { error: "Já existe um usuário com esse e-mail que já usa o sistema. Edite-o na lista de usuários." },
-            { status: 400 }
-          );
-        }
-        const { error: erroUpdate } = await supabaseAdmin.auth.admin.updateUserById(existente.id, {
-          password: senhaProvisoria,
-          email_confirm: true,
-          user_metadata: { full_name },
-        });
-        if (erroUpdate) {
-          return NextResponse.json({ error: erroUpdate.message }, { status: 400 });
-        }
-        userId = existente.id;
-      } else {
-        userId = data.user.id;
-      }
-    } else {
-      // Convite por e-mail (fluxo original).
-      const { data, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
-        data: { full_name },
-      });
-
-      if (error) {
-        if (ehLimiteDeEmail(error)) {
-          return NextResponse.json(
-            {
-              error: "O limite de e-mails por hora foi atingido. Você pode criar o acesso com senha provisória, sem e-mail.",
-              limite_email: true,
-            },
-            { status: 429 }
-          );
-        }
+    if (error) {
+      // A conta pode já existir (ex.: criada antes e nunca usada). Só reaproveitamos se nunca entrou.
+      const existente = await buscarPorEmail(email);
+      if (!existente) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
+      if (existente.last_sign_in_at) {
+        return NextResponse.json(
+          { error: "Já existe um usuário com esse e-mail que já usa o sistema. Edite-o na lista de usuários." },
+          { status: 400 }
+        );
+      }
+      userId = existente.id;
+    } else {
       userId = data.user.id;
     }
 
@@ -106,7 +77,7 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, senha_provisoria: senhaProvisoria });
+    return NextResponse.json({ success: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro inesperado";
     return NextResponse.json({ error: message }, { status: 500 });
