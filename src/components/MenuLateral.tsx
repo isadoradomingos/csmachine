@@ -1,157 +1,279 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { useRouter } from "next/navigation";
 import { useTema } from "@/components/ThemeProvider";
 
-export default function MenuLateral() {
+// Avisa a página inicial para voltar à aba Painel geral quando a pessoa já está nela.
+export const EVENTO_IR_INICIO = "crm:ir-inicio";
+
+// Páginas sem barra lateral (a pessoa ainda não entrou).
+const SEM_MENU = ["/", "/login"];
+
+const MenuContext = createContext<{ abrir: () => void }>({ abrir: () => {} });
+
+function Icone({ children }: { children: React.ReactNode }) {
+  return (
+    <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+const ITENS = [
+  {
+    href: "/dashboard",
+    rotulo: "Início",
+    soAdmin: false,
+    icone: (
+      <>
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        <polyline points="9 22 9 12 15 12 15 22" />
+      </>
+    ),
+  },
+  {
+    href: "/bugs",
+    rotulo: "Bugs nas centrais",
+    soAdmin: false,
+    icone: (
+      <>
+        <rect x="8" y="6" width="8" height="14" rx="4" />
+        <path d="M12 6V3M8 10H4M16 10h4M8 15H4M16 15h4M9 4l1.5 2M15 4l-1.5 2" />
+      </>
+    ),
+  },
+  {
+    href: "/admin",
+    rotulo: "Admin",
+    soAdmin: true,
+    icone: (
+      <>
+        <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </>
+    ),
+  },
+];
+
+// Some com o texto quando a barra está recolhida (só no computador; no celular o texto aparece sempre).
+const TEXTO = "whitespace-nowrap recolhido:lg:hidden";
+const LINHA = "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors text-left recolhido:lg:justify-center recolhido:lg:px-0";
+
+const rotuloCargo = (r: string) => (r === "admin" ? "Admin" : r === "csm" ? "Carteira" : r);
+
+// Estrutura de todas as páginas: barra lateral fixa + conteúdo.
+// No computador a barra fica aberta por padrão e pode ser recolhida (só ícones); a escolha fica salva no navegador.
+// No celular ela fica escondida e abre pelo botão ☰ do cabeçalho.
+// O recolhido é uma classe no <html>, aplicada antes da página aparecer (ver layout.tsx).
+export function EstruturaMenu({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { tema, alternarTema } = useTema();
-  const [aberto, setAberto] = useState(false);
+  const temMenu = !SEM_MENU.includes(pathname);
+
+  const [aberto, setAberto] = useState(false); // celular
+  const [recolhido, setRecolhido] = useState(false); // computador
   const [nome, setNome] = useState("");
   const [roles, setRoles] = useState<string[]>([]);
   const [area, setArea] = useState("");
 
   useEffect(() => {
-    if (!aberto) return;
-    // Carrega dados do usuário logado só quando o menu abre
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecolhido(document.documentElement.classList.contains("menu-recolhido"));
+  }, []);
+
+  useEffect(() => {
+    if (!temMenu) return;
     let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user || !ativo) return;
-      const { data: profile } = await supabase.from("profiles").select("full_name, area_id").eq("id", user.id).single();
-      if (ativo && profile) setNome(profile.full_name ?? "");
+      const [{ data: profile }, { data: userRoles }] = await Promise.all([
+        supabase.from("profiles").select("full_name, area_id").eq("id", user.id).single(),
+        supabase.from("user_roles").select("role").eq("user_id", user.id),
+      ]);
+      if (!ativo) return;
+      setNome(profile?.full_name ?? "");
+      setRoles((userRoles ?? []).map((r: { role: string }) => r.role));
       if (profile?.area_id) {
-        const { data: area } = await supabase.from("areas").select("nome").eq("id", profile.area_id).single();
-        if (ativo) setArea(area?.nome ?? "");
+        const { data: dadosArea } = await supabase.from("areas").select("nome").eq("id", profile.area_id).single();
+        if (ativo) setArea(dadosArea?.nome ?? "");
       }
-      const { data: userRoles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
-      if (ativo) setRoles((userRoles ?? []).map((r: { role: string }) => r.role));
     })();
     return () => { ativo = false; };
-  }, [aberto]);
+  }, [temMenu]);
+
+  function alternarRecolhido() {
+    const novo = !recolhido;
+    setRecolhido(novo);
+    document.documentElement.classList.toggle("menu-recolhido", novo);
+    try { localStorage.setItem("menu_recolhido", novo ? "1" : "0"); } catch {}
+  }
+
+  function irInicio() {
+    setAberto(false);
+    window.dispatchEvent(new Event(EVENTO_IR_INICIO));
+  }
 
   async function sair() {
+    setAberto(false);
     await supabase.auth.signOut();
+    setNome("");
+    setArea("");
+    setRoles([]);
     router.push("/login");
   }
 
-  const rotuloCargo = (r: string) => (r === "admin" ? "Admin" : r === "csm" ? "Carteira" : r);
+  if (!temMenu) return <>{children}</>;
+
+  const iniciais = nome ? nome.split(" ").filter(Boolean).map(n => n[0]).slice(0, 2).join("") : "?";
 
   return (
-    <>
-      {/* Botão hambúrguer */}
-      <button
-        onClick={() => setAberto(true)}
-        aria-label="Abrir menu"
-        className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-slate-200/70 transition-colors"
+    <MenuContext.Provider value={{ abrir: () => setAberto(true) }}>
+      {aberto && <div className="fixed inset-0 bg-black/40 z-50 lg:hidden" onClick={() => setAberto(false)} />}
+
+      <aside
+        aria-label="Menu"
+        className={`fixed inset-y-0 left-0 z-50 lg:z-30 w-72 max-w-[80vw] lg:w-64 recolhido:lg:w-16 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-[transform,width,visibility] duration-200 lg:visible lg:translate-x-0 ${
+          aberto ? "visible translate-x-0 shadow-xl" : "invisible -translate-x-full"
+        }`}
       >
-        <svg className="h-5 w-5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <line x1="3" y1="12" x2="21" y2="12" />
-          <line x1="3" y1="18" x2="21" y2="18" />
-        </svg>
-      </button>
+        {/* Logo + botão de recolher */}
+        <div className="h-16 shrink-0 px-3 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 recolhido:lg:justify-center">
+          <Link
+            href="/dashboard"
+            onClick={irInicio}
+            title="Ir para a página inicial"
+            className={`flex items-center gap-2 px-1 rounded-lg hover:opacity-80 transition-opacity ${TEXTO}`}
+          >
+            <Image src="/gaudium-logo.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
+            <span className="text-base font-semibold text-gray-900 dark:text-white whitespace-nowrap">CRM Gaudium</span>
+          </Link>
+          <button
+            type="button"
+            onClick={alternarRecolhido}
+            aria-expanded={!recolhido}
+            aria-label={recolhido ? "Abrir barra lateral" : "Recolher barra lateral"}
+            title={recolhido ? "Abrir barra lateral" : "Recolher barra lateral"}
+            className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-white transition-colors"
+          >
+            <Icone>
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+              <path d={recolhido ? "M13.5 9.5 16 12l-2.5 2.5" : "M16 9.5 13.5 12l2.5 2.5"} />
+            </Icone>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAberto(false)}
+            aria-label="Fechar menu"
+            className="lg:hidden h-9 w-9 text-gray-400 hover:text-gray-600 text-xl leading-none"
+          >
+            ×
+          </button>
+        </div>
 
-      {/* Overlay + painel deslizante */}
-      {aberto && (
-        <>
-          <div className="fixed inset-0 bg-black/40 z-50" onClick={() => setAberto(false)} />
-          <div className="fixed top-0 left-0 h-full w-72 max-w-[80vw] bg-white z-50 shadow-xl flex flex-col animate-[slideIn_0.2s_ease-out]">
-            <style>{`@keyframes slideIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }`}</style>
+        {/* Navegação */}
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-1">
+          {ITENS.filter(i => !i.soAdmin || roles.includes("admin")).map(item => {
+            const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={item.href === "/dashboard" ? irInicio : () => setAberto(false)}
+                aria-current={ativo ? "page" : undefined}
+                aria-label={item.rotulo}
+                title={recolhido ? item.rotulo : undefined}
+                className={`${LINHA} ${ativo ? "bg-blue-50 text-blue-700 dark:bg-blue-600 dark:text-white font-medium" : "text-gray-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
+              >
+                <Icone>{item.icone}</Icone>
+                <span className={TEXTO}>{item.rotulo}</span>
+              </Link>
+            );
+          })}
+        </nav>
 
-            {/* Cabeçalho com dados do usuário */}
-            <div className="px-5 py-6 border-b border-slate-100">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm font-semibold text-gray-900">Menu</span>
-                <button onClick={() => setAberto(false)} className="text-gray-400 hover:text-gray-600 text-lg leading-none">×</button>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-sm font-semibold shrink-0">
-                  {nome ? nome.split(" ").map(n => n[0]).slice(0, 2).join("") : "?"}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">{nome || "Carregando..."}</p>
-                  <div className="flex gap-1 mt-0.5 flex-wrap">
-                    {area && (
-                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600">{area}</span>
-                    )}
-                    {roles.map(r => (
-                      <span key={r} className={`text-xs px-2 py-0.5 rounded-full font-medium ${r === "admin" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
-                        {rotuloCargo(r)}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
+        {/* Rodapé: tema, usuário e sair */}
+        <div className="shrink-0 px-3 py-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={tema === "dark"}
+            aria-label="Tema escuro"
+            title={recolhido ? "Tema escuro" : undefined}
+            onClick={alternarTema}
+            className={`${LINHA} text-gray-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800`}
+          >
+            <Icone>
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </Icone>
+            <span className={`flex-1 ${TEXTO}`}>Tema escuro</span>
+            <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${TEXTO} ${tema === "dark" ? "bg-blue-600" : "bg-slate-300"}`}>
+              <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${tema === "dark" ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+            </span>
+          </button>
+
+          <div className="flex items-center gap-3 px-1.5 py-2 recolhido:lg:justify-center recolhido:lg:px-0" title={recolhido ? nome : undefined}>
+            <div className="h-9 w-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-semibold shrink-0">
+              {iniciais}
             </div>
-
-            {/* Ações */}
-            <div className="flex-1 px-3 py-4 space-y-1">
-              <button
-                onClick={() => { setAberto(false); router.push("/dashboard"); }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-slate-100 transition-colors text-left"
-              >
-                <svg className="h-4 w-4 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                  <polyline points="9 22 9 12 15 12 15 22" />
-                </svg>
-                Início
-              </button>
-              <button
-                onClick={() => { setAberto(false); router.push("/bugs"); }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-slate-100 transition-colors text-left"
-              >
-                <svg className="h-4 w-4 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="8" y="6" width="8" height="14" rx="4" />
-                  <path d="M12 6V3M8 10H4M16 10h4M8 15H4M16 15h4M9 4l1.5 2M15 4l-1.5 2" />
-                </svg>
-                Bugs nas centrais
-              </button>
-              {roles.includes("admin") && (
-                <button
-                  onClick={() => { setAberto(false); router.push("/admin"); }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-slate-100 transition-colors text-left"
-                >
-                  <svg className="h-4 w-4 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                  </svg>
-                  Admin
-                </button>
-              )}
-              {/* Interruptor de tema escuro (liga/desliga) */}
-              <button
-                role="switch"
-                aria-checked={tema === "dark"}
-                onClick={alternarTema}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-slate-100 transition-colors text-left"
-              >
-                <svg className="h-4 w-4 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-                <span className="flex-1">Tema escuro</span>
-                <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${tema === "dark" ? "bg-blue-600" : "bg-slate-300"}`}>
-                  <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${tema === "dark" ? "translate-x-[22px]" : "translate-x-0.5"}`} />
-                </span>
-              </button>
-            </div>
-
-            {/* Rodapé: sair */}
-            <div className="px-3 py-4 border-t border-slate-100">
-              <button onClick={sair} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-red-500 hover:bg-red-50 transition-colors text-left">
-                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                Sair
-              </button>
+            <div className={`min-w-0 ${TEXTO}`}>
+              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{nome || "Carregando..."}</p>
+              <div className="flex gap-1 mt-0.5 flex-wrap">
+                {area && (
+                  <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200">{area}</span>
+                )}
+                {roles.map(r => (
+                  <span key={r} className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${r === "admin" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
+                    {rotuloCargo(r)}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
-        </>
-      )}
-    </>
+
+          <button
+            type="button"
+            onClick={sair}
+            aria-label="Sair"
+            title={recolhido ? "Sair" : undefined}
+            className={`${LINHA} text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-slate-800`}
+          >
+            <Icone>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <polyline points="16 17 21 12 16 7" />
+        <line x1="21" y1="12" x2="9" y2="12" />
+            </Icone>
+            <span className={TEXTO}>Sair</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="lg:pl-64 recolhido:lg:pl-16 transition-[padding] duration-200">{children}</div>
+    </MenuContext.Provider>
+  );
+}
+
+// Botão ☰ do cabeçalho: só no celular, porque no computador a barra já está sempre na tela.
+export default function MenuLateral() {
+  const { abrir } = useContext(MenuContext);
+  return (
+    <button
+      type="button"
+      onClick={abrir}
+      aria-label="Abrir menu"
+      className="lg:hidden h-9 w-9 flex items-center justify-center rounded-lg hover:bg-slate-200/70 transition-colors"
+    >
+      <svg className="h-5 w-5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <line x1="3" y1="6" x2="21" y2="6" />
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="3" y1="18" x2="21" y2="18" />
+      </svg>
+    </button>
   );
 }

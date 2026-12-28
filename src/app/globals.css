@@ -3,6 +3,9 @@
 /* Habilita o dark mode por classe no <html> (Tailwind 4) */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Barra lateral recolhida: classe no <html>, ver MenuLateral.tsx */
+@custom-variant recolhido (&:where(.menu-recolhido, .menu-recolhido *));
+
 @layer base {
   :root {
     --font-montserrat: "Montserrat", sans-serif;

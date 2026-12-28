@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import "./globals.css";
 import ThemeProvider from "@/components/ThemeProvider";
+import { EstruturaMenu } from "@/components/MenuLateral";
 
 const montserrat = Montserrat({
   subsets: ["latin"],
@@ -25,16 +26,16 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
-        {/* Aplica o tema salvo antes da página renderizar, evitando flash de tema errado */}
+        {/* Aplica o tema e a barra lateral (aberta ou recolhida) salvos antes da página renderizar, evitando flash */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('tema');if(t==='light'){document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');}}catch(e){document.documentElement.classList.add('dark');}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('tema');if(t==='light'){document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');}}catch(e){document.documentElement.classList.add('dark');}try{if(localStorage.getItem('menu_recolhido')==='1'){document.documentElement.classList.add('menu-recolhido');}}catch(e){}})();`,
           }}
         />
       </head>
       <body className={`${montserrat.variable} font-sans antialiased`}>
         <ThemeProvider>
-          {children}
+          <EstruturaMenu>{children}</EstruturaMenu>
         </ThemeProvider>
       </body>
     </html>
