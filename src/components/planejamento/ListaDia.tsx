@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import IconeAgenda from "./IconeAgenda";
 import { CORES, horario, porOrdem, type Tarefa } from "./tipos";
 
 // Tarefas de uma pessoa em um dia. Se for editável, aceita arrastar e soltar
@@ -82,7 +83,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
               />
             )}
             <button type="button" onClick={() => aoAbrir(t)} className="min-w-0 flex-1 text-left cursor-pointer">
-              {t.google_evento_id && <span className="block text-xs font-medium text-blue-600">{horario(t)}</span>}
+              {t.google_evento_id && <span className="mb-0.5 flex items-center gap-1.5 text-xs font-medium text-blue-600"><IconeAgenda />{horario(t)}</span>}
               <span className={`block text-sm break-words ${t.feito ? "line-through text-gray-500" : "text-gray-800"}`}>{t.titulo}</span>
               {t.descricao && <span className="block text-xs text-gray-500 mt-0.5 line-clamp-2 break-words">{t.descricao}</span>}
             </button>

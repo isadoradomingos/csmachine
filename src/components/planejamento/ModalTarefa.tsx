@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import IconeAgenda from "./IconeAgenda";
 import { CORES, horario, type CamposTarefa, type Cor, type Tarefa } from "./tipos";
 
 // Quadro completo da tarefa, para criar (tarefa sem id) ou editar. Tarefa de outra pessoa abre só para leitura.
@@ -57,7 +58,7 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
         </div>
         {daAgenda && (
           <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">
-            {horario(tarefa)} · Google Agenda
+            <span className="flex items-center gap-1.5"><IconeAgenda />{horario(tarefa)} · Google Agenda</span>
             {editavel && <span className="block mt-0.5">Para mudar o título, o dia ou o horário, altere na agenda.{tarefa.privado && " É privada: os colegas veem só “Ocupado”, mas veem os detalhes que você escrever aqui."}</span>}
           </p>
         )}
