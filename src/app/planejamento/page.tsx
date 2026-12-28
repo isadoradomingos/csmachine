@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
 import Pagina, { TituloPagina, Segmentos } from "@/components/Pagina";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 import { dataLonga, diaMes, nomeDia, paraTexto, rotuloSemana, segundaDaSemana, somarDias } from "@/lib/semana";
@@ -54,6 +54,7 @@ export default function PlanejamentoPage() {
   const [semana, setSemana] = useState(""); // segunda-feira da semana na tela
   const [visao, setVisao] = useState<"minha" | "equipe" | string>("minha"); // ou o id de uma pessoa
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
+  const [pronto, setPronto] = useState(false); // pessoas, áreas e agendas carregadas
   const [semanaCarregada, setSemanaCarregada] = useState("");
   const [erro, setErro] = useState("");
   const [avisoAgenda, setAvisoAgenda] = useState("");
@@ -66,8 +67,13 @@ export default function PlanejamentoPage() {
   useEffect(() => {
     let ativo = true;
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       if (!user) { router.push("/login"); return; }
+      // A semana já começa a carregar enquanto as pessoas e áreas chegam.
+      const agora = paraTexto(new Date());
+      setEu(user.id);
+      setHoje(agora);
+      setSemana(segundaDaSemana(agora));
       const [{ data: perfis }, { data: listaAreas }, { data: agendas }] = await Promise.all([
         supabase.from("profiles").select("id, full_name, area_id, ativo").order("full_name"),
         supabase.from("areas").select("id, nome, grupo, ordem").eq("ativo", true).order("ordem"),
@@ -84,10 +90,7 @@ export default function PlanejamentoPage() {
         window.history.replaceState(null, "", window.location.pathname);
       }
       setArea(lista.find(p => p.id === user.id)?.area_id ?? "");
-      const agora = paraTexto(new Date());
-      setHoje(agora);
-      setSemana(segundaDaSemana(agora));
-      setEu(user.id);
+      setPronto(true);
     })();
     return () => { ativo = false; };
   }, [router]);
@@ -237,7 +240,7 @@ export default function PlanejamentoPage() {
   const dias = semana
     ? [0, 1, 2, 3, 4, 5, 6].map(i => somarDias(semana, i)).filter((d, i) => i < 5 || visiveis.some(t => t.data === d))
     : [];
-  const carregando = !eu || semanaCarregada !== semana;
+  const carregando = !pronto || semanaCarregada !== semana;
   const removidos = minhaSemana ? tarefas.filter(t => t.oculto && t.user_id === eu && segundaDaSemana(t.data) === semana) : [];
   const feitas = visiveis.filter(t => t.feito).length;
 

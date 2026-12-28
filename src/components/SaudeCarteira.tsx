@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
+import { carregarClientes, carregarScores } from "@/lib/base";
 import { useRouter } from "next/navigation";
 import { operacaoLabel } from "@/lib/labels";
 import {
@@ -55,70 +56,33 @@ export default function SaudeCarteira() {
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const linhas: RedeScore[] = [];
-    let from = 0;
-    let maisRecente = "";
-    for (;;) {
-      const { data, error } = await supabase
-        .from("hs_scores")
-        .select("rede, operacao, score, banda, codigo_matriz, importado_em")
-        .eq("tipo", "rede")
-        .order("score", { ascending: true, nullsFirst: false })
-        .range(from, from + 999);
-      if (error || !data || data.length === 0) break;
-      for (const row of data as (RedeScore & { importado_em: string })[]) {
-        linhas.push(row);
-        if (row.importado_em > maisRecente) maisRecente = row.importado_em;
-      }
-      if (data.length < 1000) break;
-      from += 1000;
-    }
-
-    // Matrizes não-avaliadas (banda N/A) entram como "redes sem nota"
-    let fromNA = 0;
-    for (;;) {
-      const { data, error } = await supabase
-        .from("hs_scores")
-        .select("rede, operacao, score, banda, codigo, importado_em")
-        .eq("tipo", "central").eq("banda", "N/A").eq("tipo_central", "Matriz")
-        .range(fromNA, fromNA + 999);
-      if (error || !data || data.length === 0) break;
-      for (const row of data as (RedeScore & { codigo: string | null; importado_em: string })[]) {
-        linhas.push({ rede: row.rede, operacao: row.operacao, score: null, banda: "N/A", codigo_matriz: row.codigo });
-        if (row.importado_em > maisRecente) maisRecente = row.importado_em;
-      }
-      if (data.length < 1000) break;
-      fromNA += 1000;
-    }
+    const [scores, clientes, { data: perfis }] = await Promise.all([
+      carregarScores().catch(() => []),
+      carregarClientes().catch(() => []),
+      supabase.from("profiles").select("id, full_name").order("full_name"),
+    ]);
+    // Redes, da menor nota para a maior; as matrizes não avaliadas (N/A) entram no fim, sem nota
+    const redesComNota = scores.filter(s => s.tipo === "rede").sort((a, b) => (a.score ?? Infinity) - (b.score ?? Infinity) || 0);
+    const semNota = scores.filter(s => s.tipo === "central" && s.banda === "N/A" && s.tipo_central === "Matriz")
+      .map(s => ({ ...s, score: null, codigo_matriz: s.codigo }));
+    const usadas = [...redesComNota, ...semNota];
+    const linhas = usadas as RedeScore[];
+    const maisRecente = usadas.reduce((m, s) => (s.importado_em > m ? s.importado_em : m), "");
 
     if (linhas.length === 0) { setSemDados(true); setCarregando(false); return; }
 
     // Carrega clientes para casar rede -> cliente pelo CÓDIGO (clients.bandeira = codigo_matriz)
     const mapaClientes: Record<string, string> = {};
-    let cf = 0;
     const mapaCsmCodigo: Record<string, string> = {};
-    for (;;) {
-      const { data, error } = await supabase
-        .from("clients")
-        .select("id, bandeira, csm_id")
-        .range(cf, cf + 999);
-      if (error || !data || data.length === 0) break;
-      for (const c of data as { id: string; bandeira: string | null; csm_id: string | null }[]) {
-        const chave = (c.bandeira ?? "").trim();
-        if (chave && !mapaClientes[chave]) mapaClientes[chave] = c.id;
-        if (chave && c.csm_id) mapaCsmCodigo[chave] = c.csm_id;
-      }
-      if (data.length < 1000) break;
-      cf += 1000;
+    for (const c of clientes) {
+      const chave = (c.bandeira ?? "").trim();
+      if (chave && !mapaClientes[chave]) mapaClientes[chave] = c.id;
+      if (chave && c.csm_id) mapaCsmCodigo[chave] = c.csm_id;
     }
     setClientesPorNome(mapaClientes);
     setCsmPorCodigo(mapaCsmCodigo);
 
     // Lista de CSMs (para o dropdown)
-    const { data: perfis } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .order("full_name");
     if (perfis) {
       // só CSMs que têm ao menos um cliente casado com o HS
       const idsComCarteira = new Set(Object.values(mapaCsmCodigo));

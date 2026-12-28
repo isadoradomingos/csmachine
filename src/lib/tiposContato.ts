@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
 
 // Tipos de contato vêm da tabela tipos_contato (cada área tem os seus;
 // área sem tipos próprios usa os gerais, que têm area_id null).
@@ -36,7 +36,7 @@ export function useTiposContato() {
   useEffect(() => {
     let ativo = true;
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       const [{ data: lista, error }, { data: perfil }] = await Promise.all([
         supabase.from("tipos_contato").select("id, chave, rotulo, cor, area_id, ordem, ativo").order("ordem"),
         user ? supabase.from("profiles").select("area_id").eq("id", user.id).single() : Promise.resolve({ data: null }),

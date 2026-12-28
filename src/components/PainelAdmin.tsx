@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
+import { limparBase } from "@/lib/base";
 import type { UserRole } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import SeletorArea, { type Area } from "@/components/SeletorArea";
@@ -43,18 +44,19 @@ export default function PainelAdmin() {
   const [inviteError, setInviteError] = useState("");
 
   const load = useCallback(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await usuarioAtual();
     if (!user) { router.push("/login"); return; }
 
-    const { data: roles } = await supabase.from("user_roles").select("user_id, role");
+    const [{ data: roles }, { data: profiles }, { data: listaAreas }] = await Promise.all([
+      supabase.from("user_roles").select("user_id, role"),
+      // Todos os perfis (inclusive usuários de outras áreas, sem carteira nem admin)
+      supabase.from("profiles").select("*").order("full_name"),
+      supabase.from("areas").select("id, nome, grupo, ordem").eq("ativo", true).order("ordem"),
+    ]);
 
     const isAdmin = (roles ?? []).some((r: UserRole) => r.user_id === user.id && r.role === "admin");
     if (!isAdmin) { router.push("/dashboard"); return; }
 
-    // Todos os perfis (inclusive usuários de outras áreas, sem carteira nem admin)
-    const { data: profiles } = await supabase.from("profiles").select("*").order("full_name");
-
-    const { data: listaAreas } = await supabase.from("areas").select("id, nome, grupo, ordem").eq("ativo", true).order("ordem");
     setAreas((listaAreas as Area[]) ?? []);
 
     const rolesMap: Record<string, string[]> = {};
@@ -193,6 +195,7 @@ export default function PainelAdmin() {
     await supabase.from("profiles").update({ ativo: !desativar }).eq("id", id);
     if (desativar) {
       await supabase.from("clients").update({ csm_id: null }).eq("csm_id", id);
+      limparBase();
     }
     setEditUser(null);
     await load();

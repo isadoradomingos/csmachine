@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
 import { useTema } from "@/components/ThemeProvider";
 
 // Avisa a página inicial para voltar à aba Painel geral quando a pessoa já está nela.
@@ -99,7 +99,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
     if (!temMenu) return;
     let ativo = true;
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       if (!user || !ativo) return;
       const [{ data: profile }, { data: userRoles }] = await Promise.all([
         supabase.from("profiles").select("full_name, area_id").eq("id", user.id).single(),

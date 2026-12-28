@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { supabase } from "@/lib/supabase";
+import { carregarClientes } from "@/lib/base";
 import SeloBug from "@/components/SeloBug";
 import { useRouter } from "next/navigation";
 import { operacaoLabel } from "@/lib/labels";
@@ -29,20 +29,7 @@ export default function BuscaClientes() {
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const linhas: ClienteBusca[] = [];
-    let from = 0;
-    for (;;) {
-      const { data, error } = await supabase
-        .from("clients")
-        .select("id, marca, bandeira, operacao, cluster, plano, status")
-        .order("marca")
-        .range(from, from + 999);
-      if (error || !data || data.length === 0) break;
-      linhas.push(...(data as ClienteBusca[]));
-      if (data.length < 1000) break;
-      from += 1000;
-    }
-    setClientes(linhas);
+    setClientes(await carregarClientes().catch(() => []));
     setCarregando(false);
   }, []);
 

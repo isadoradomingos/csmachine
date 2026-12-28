@@ -5,7 +5,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
+import { carregarClientes, type ClienteBase as ClienteResumo } from "@/lib/base";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 import Pagina, { TituloPagina, Segmentos, BOTAO_SECUNDARIO } from "@/components/Pagina";
 import ListaBugs, { type InfoBug } from "@/components/ListaBugs";
@@ -14,7 +15,6 @@ import {
   type Bug, type VinculoBug,
 } from "@/lib/bugs";
 
-type ClienteResumo = { id: string; marca: string; bandeira: string | null; cluster: string | null; plano: string | null; csm_id: string | null };
 
 type Linha = {
   cliente: ClienteResumo;
@@ -47,21 +47,13 @@ export default function PainelBugs() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       if (!user) { router.push("/login"); return; }
       setUserId(user.id);
-      const { data: papeis } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin");
-      setEhAdmin(Boolean(papeis?.length));
+      supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin")
+        .then(({ data }) => setEhAdmin(Boolean(data?.length)));
       try {
-        const lista: ClienteResumo[] = [];
-        for (let de = 0; ; de += 1000) {
-          const { data, error } = await supabase.from("clients")
-            .select("id, marca, bandeira, cluster, plano, csm_id").order("marca").range(de, de + 999);
-          if (error) throw error;
-          lista.push(...((data ?? []) as ClienteResumo[]));
-          if (!data || data.length < 1000) break;
-        }
-        const [dados, ultima, link] = await Promise.all([carregarBugsAbertos(), ultimaSincronizacao(), carregarLinkMonday()]);
+        const [lista, dados, ultima, link] = await Promise.all([carregarClientes(), carregarBugsAbertos(), ultimaSincronizacao(), carregarLinkMonday()]);
         setClientes(lista); setBugs(dados.bugs); setVinculos(dados.vinculos); setSync(ultima); setLinkBase(link);
       } catch {
         setErro("Não foi possível carregar os bugs agora.");

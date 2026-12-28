@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { carregarClientes } from "@/lib/base";
 import { resumoDaCentral } from "@/lib/bugs";
 import { useResumoBugs } from "@/lib/useResumoBugs";
 import { IconeBug } from "@/components/SeloBug";
@@ -17,17 +17,9 @@ export default function CardBugsAbertos() {
 
   useEffect(() => {
     let ativo = true;
-    (async () => {
-      const lista: string[] = [];
-      for (let de = 0; ; de += 1000) {
-        const { data, error } = await supabase.from("clients").select("bandeira")
-          .eq("status", "ativo").not("bandeira", "is", null).range(de, de + 999);
-        if (error) break;
-        lista.push(...((data ?? []) as { bandeira: string }[]).map(c => String(c.bandeira)));
-        if (!data || data.length < 1000) break;
-      }
-      if (ativo) setBandeiras(lista);
-    })();
+    carregarClientes()
+      .then(lista => { if (ativo) setBandeiras(lista.filter(c => c.status === "ativo" && c.bandeira).map(c => String(c.bandeira))); })
+      .catch(() => {});
     return () => { ativo = false; };
   }, []);
 

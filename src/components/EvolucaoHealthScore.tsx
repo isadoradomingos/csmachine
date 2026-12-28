@@ -62,32 +62,23 @@ export default function EvolucaoHealthScore() {
   const carregar = useCallback(async () => {
     setCarregando(true);
 
-    const { data: geral } = await supabase
-      .from("hs_historico")
-      .select("data_snapshot, verde, amarelo, vermelho, total, nota_media")
-      .order("data_snapshot", { ascending: true });
-    setTotalGeral((geral as Snapshot[]) ?? []);
-
-    const { data: csmData } = await supabase
-      .from("hs_historico_csm")
-      .select("data_snapshot, csm_id, verde, amarelo, vermelho, total, nota_media")
-      .order("data_snapshot", { ascending: true });
-    setPorCsm((csmData as (Snapshot & { csm_id: string })[]) ?? []);
-
-    const { data: opData } = await supabase
-      .from("hs_historico_operacao")
-      .select("data_snapshot, operacao, verde, amarelo, vermelho, total, nota_media")
-      .order("data_snapshot", { ascending: true });
+    const [{ data: geral }, { data: csmData }, { data: opData }, { data: perfis }] = await Promise.all([
+      supabase.from("hs_historico")
+        .select("data_snapshot, verde, amarelo, vermelho, total, nota_media").order("data_snapshot", { ascending: true }),
+      supabase.from("hs_historico_csm")
+        .select("data_snapshot, csm_id, verde, amarelo, vermelho, total, nota_media").order("data_snapshot", { ascending: true }),
+      supabase.from("hs_historico_operacao")
+        .select("data_snapshot, operacao, verde, amarelo, vermelho, total, nota_media").order("data_snapshot", { ascending: true }),
+      supabase.from("profiles").select("id, full_name").order("full_name"),
+    ]);
+    const porCsmLido = (csmData as (Snapshot & { csm_id: string })[]) ?? [];
     const ops = (opData as (Snapshot & { operacao: string })[]) ?? [];
+    const comHistorico = new Set(porCsmLido.map(r => r.csm_id));
+    setTotalGeral((geral as Snapshot[]) ?? []);
+    setPorCsm(porCsmLido);
     setPorOperacao(ops);
     setOperacoes([...new Set(ops.map(o => o.operacao))].sort());
-
-    const idsComHistorico = [...new Set(((csmData as { csm_id: string }[]) ?? []).map(r => r.csm_id))];
-    if (idsComHistorico.length > 0) {
-      const { data: perfis } = await supabase
-        .from("profiles").select("id, full_name").in("id", idsComHistorico).order("full_name");
-      setCsms(((perfis as { id: string; full_name: string }[]) ?? []).map(p => ({ id: p.id, nome: p.full_name })));
-    }
+    setCsms(((perfis as { id: string; full_name: string }[]) ?? []).filter(p => comHistorico.has(p.id)).map(p => ({ id: p.id, nome: p.full_name })));
 
     setCarregando(false);
   }, []);

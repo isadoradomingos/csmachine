@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
 
 type Tema = "light" | "dark";
 
@@ -45,7 +45,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
 
     // Depois, busca a preferência do banco (fonte da verdade entre dispositivos)
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       if (!user) return;
       const { data: profile } = await supabase.from("profiles").select("tema").eq("id", user.id).single();
       const doBanco = profile?.tema;
@@ -63,7 +63,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     try { localStorage.setItem("tema", t); } catch {}
     // Persiste no banco (não bloqueia a UI)
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       if (user) await supabase.from("profiles").update({ tema: t }).eq("id", user.id);
     })();
   }, []);

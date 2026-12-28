@@ -2,6 +2,7 @@
 // As tabelas são só leitura para usuários logados (RLS).
 
 import { supabase } from "@/lib/supabase";
+import { buscarTudo } from "@/lib/base";
 
 export type Bug = {
   item_id: number;
@@ -45,27 +46,19 @@ export function corImpacto(i: string | null): string {
   return "bg-slate-100 text-slate-600";
 }
 
-/** Busca todas as linhas, de 1000 em 1000 (limite padrão do Supabase). */
-async function todas<T>(montar: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const saida: T[] = [];
-  for (let de = 0; ; de += 1000) {
-    const { data, error } = await montar(de, de + 999);
-    if (error) throw new Error(error.message);
-    saida.push(...(data ?? []));
-    if (!data || data.length < 1000) return saida;
-  }
+/** Separa os ids em partes de 200 (limite do endereço da consulta) e busca todas juntas. */
+async function porPartes<T>(ids: number[], buscar: (parte: number[]) => Promise<T[]>): Promise<T[]> {
+  const partes: number[][] = [];
+  for (let i = 0; i < ids.length; i += 200) partes.push(ids.slice(i, i + 200));
+  return (await Promise.all(partes.map(buscar))).flat();
 }
 
 export async function carregarBugsAbertos(): Promise<{ bugs: Bug[]; vinculos: VinculoBug[] }> {
-  const bugs = await todas<Bug>((de, ate) =>
-    supabase.from("monday_bugs").select(CAMPOS_BUG).eq("em_aberto", true).order("item_id").range(de, ate));
-  const ids = bugs.map(b => b.item_id);
-  const vinculos: VinculoBug[] = [];
-  for (let i = 0; i < ids.length; i += 200) {
-    const parte = ids.slice(i, i + 200);
-    vinculos.push(...await todas<VinculoBug>((de, ate) =>
-      supabase.from("monday_bug_centrais").select(CAMPOS_VINCULO).in("bug_item_id", parte).order("bug_item_id").range(de, ate)));
-  }
+  const bugs = await buscarTudo<Bug>((de, ate, contar) =>
+    supabase.from("monday_bugs").select(CAMPOS_BUG, contar).eq("em_aberto", true).order("item_id").range(de, ate));
+  const vinculos = await porPartes(bugs.map(b => b.item_id), parte => buscarTudo<VinculoBug>((de, ate, contar) =>
+    supabase.from("monday_bug_centrais").select(CAMPOS_VINCULO, contar).in("bug_item_id", parte)
+      .order("bug_item_id").order("ticket_item_id").order("bandeira").range(de, ate)));
   return { bugs, vinculos };
 }
 
@@ -73,30 +66,27 @@ export async function carregarBugsAbertos(): Promise<{ bugs: Bug[]; vinculos: Vi
 export async function carregarBugsDaCentral(bandeira: string): Promise<{ bugs: Bug[]; vinculos: VinculoBug[] }> {
   const codigo = bandeira.trim();
   if (!/^\d+$/.test(codigo)) return { bugs: [], vinculos: [] };
-  const vinculos = await todas<VinculoBug>((de, ate) =>
-    supabase.from("monday_bug_centrais").select(CAMPOS_VINCULO)
-      .or(`bandeira.eq.${codigo},bandeira_matriz.eq.${codigo}`).order("bug_item_id").range(de, ate));
-  const ids = [...new Set(vinculos.map(v => v.bug_item_id))];
-  const bugs: Bug[] = [];
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await supabase.from("monday_bugs").select(CAMPOS_BUG).in("item_id", ids.slice(i, i + 200));
+  const vinculos = await buscarTudo<VinculoBug>((de, ate, contar) =>
+    supabase.from("monday_bug_centrais").select(CAMPOS_VINCULO, contar)
+      .or(`bandeira.eq.${codigo},bandeira_matriz.eq.${codigo}`)
+      .order("bug_item_id").order("ticket_item_id").order("bandeira").range(de, ate));
+  const bugs = await porPartes([...new Set(vinculos.map(v => v.bug_item_id))], async parte => {
+    const { data, error } = await supabase.from("monday_bugs").select(CAMPOS_BUG).in("item_id", parte);
     if (error) throw new Error(error.message);
-    bugs.push(...((data ?? []) as Bug[]));
-  }
+    return (data ?? []) as Bug[];
+  });
   return { bugs, vinculos };
 }
 
 /** Quantas centrais (por matriz) cada bug afeta, entre todos os vínculos. */
 export async function contarCentraisPorBug(ids: number[]): Promise<Map<number, number>> {
   const mapa = new Map<number, Set<string>>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const parte = ids.slice(i, i + 200);
-    const linhas = await todas<{ bug_item_id: number; bandeira_matriz: string }>((de, ate) =>
-      supabase.from("monday_bug_centrais").select("bug_item_id, bandeira_matriz").in("bug_item_id", parte).order("bug_item_id").range(de, ate));
-    for (const l of linhas) {
-      if (!mapa.has(l.bug_item_id)) mapa.set(l.bug_item_id, new Set());
-      mapa.get(l.bug_item_id)!.add(l.bandeira_matriz);
-    }
+  const linhas = await porPartes(ids, parte => buscarTudo<{ bug_item_id: number; bandeira_matriz: string }>((de, ate, contar) =>
+    supabase.from("monday_bug_centrais").select("bug_item_id, bandeira_matriz", contar).in("bug_item_id", parte)
+      .order("bug_item_id").order("ticket_item_id").order("bandeira").range(de, ate)));
+  for (const l of linhas) {
+    if (!mapa.has(l.bug_item_id)) mapa.set(l.bug_item_id, new Set());
+    mapa.get(l.bug_item_id)!.add(l.bandeira_matriz);
   }
   return new Map([...mapa].map(([k, v]) => [k, v.size]));
 }

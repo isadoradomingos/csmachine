@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
 
 // Níveis de acesso aos clientes (definidos por área no Painel de Gestão):
 // - consulta: vê clientes, histórico e painel
@@ -24,7 +24,7 @@ export function usePermissao() {
   useEffect(() => {
     let ativo = true;
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       const { data, error } = await supabase.rpc("nivel_acesso");
       if (!ativo) return;
       setUserId(user?.id ?? null);

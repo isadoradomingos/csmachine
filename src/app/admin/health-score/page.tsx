@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
+import { carregarScores, limparBase } from "@/lib/base";
 import Pagina, { TituloPagina } from "@/components/Pagina";
 import ImportarHealthScore from "@/components/ImportarHealthScore";
 
@@ -22,20 +22,10 @@ export default function HealthScorePage() {
   // Carrega o resumo das redes já importadas
   const carregarResumo = useCallback(async () => {
     setCarregando(true);
-    const linhas: { banda: string; importado_em: string }[] = [];
-    let from = 0;
-    for (;;) {
-      const { data, error } = await supabase
-        .from("hs_scores")
-        .select("banda, importado_em")
-        .eq("tipo", "rede")
-        .range(from, from + 999);
-      if (error) { setCarregando(false); return; }
-      if (!data || data.length === 0) break;
-      linhas.push(...(data as { banda: string; importado_em: string }[]));
-      if (data.length < 1000) break;
-      from += 1000;
-    }
+    limparBase(); // logo depois de importar, a leitura tem de ser nova
+    let linhas;
+    try { linhas = (await carregarScores()).filter(s => s.tipo === "rede"); }
+    catch { setCarregando(false); return; }
     if (linhas.length > 0) {
       const r: ResumoBanda = { Verde: 0, Amarelo: 0, Vermelho: 0, "N/A": 0 };
       let maisRecente = "";

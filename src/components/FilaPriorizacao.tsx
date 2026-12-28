@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { buscarTudo, carregarScores, scorePorCodigo } from "@/lib/base";
 import SeloBug from "@/components/SeloBug";
 import { EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 
@@ -68,54 +69,25 @@ export function FilaPriorizacao({ clientes, onAbrirCliente, onContarCriticos }: 
     setCarregando(true);
     if (clientes.length === 0) { setItens([]); setCarregando(false); return; }
 
-    // 1) Health score (paginado) -> mapas por código: rede (codigo_matriz) e central (codigo)
-    const scorePorCodigo: Record<string, { score: number | null; banda: string }> = {};
-    let from = 0;
-    for (;;) {
-      const { data, error } = await supabase
-        .from("hs_scores")
-        .select("tipo, codigo, codigo_matriz, score, banda")
-        .range(from, from + 999);
-      if (error || !data || data.length === 0) break;
-      for (const r of data as { tipo: string; codigo: string | null; codigo_matriz: string | null; score: number | null; banda: string }[]) {
-        // rede tem prioridade (score mais completo); indexa pelo código da matriz
-        if (r.tipo === "rede" && r.codigo_matriz) {
-          scorePorCodigo[String(r.codigo_matriz).trim()] = { score: r.score, banda: r.banda };
-        } else if (r.tipo === "central" && r.codigo) {
-          const k = String(r.codigo).trim();
-          if (!scorePorCodigo[k]) scorePorCodigo[k] = { score: r.score, banda: r.banda };
-        }
-      }
-      if (data.length < 1000) break;
-      from += 1000;
-    }
-
-    // 2) Percepção mais recente de cada cliente da carteira
+    // 1) Health score por código e 2) percepção mais recente de cada cliente da carteira
     const ids = clientes.map(c => c.id);
+    const [scores, percepcoes] = await Promise.all([
+      carregarScores().catch(() => []),
+      buscarTudo<{ client_id: string; date: string; percepcao: string }>((de, ate, contar) =>
+        supabase.from("client_contacts").select("client_id, date, percepcao", contar).eq("conta_cs", true)
+          .in("client_id", ids).not("percepcao", "is", null)
+          .order("date", { ascending: false }).order("id").range(de, ate)).catch(() => []),
+    ]);
+    const notas = scorePorCodigo(scores);
     const percepPorCliente: Record<string, { percepcao: Percepcao; data: string }> = {};
-    let cf = 0;
-    for (;;) {
-      const { data, error } = await supabase
-        .from("client_contacts")
-        .select("client_id, date, percepcao").eq("conta_cs", true)
-        .in("client_id", ids)
-        .not("percepcao", "is", null)
-        .order("date", { ascending: false })
-        .range(cf, cf + 999);
-      if (error || !data || data.length === 0) break;
-      for (const row of data as { client_id: string; date: string; percepcao: string }[]) {
-        // como vem ordenado desc, o primeiro de cada cliente é o mais recente
-        if (!percepPorCliente[row.client_id]) {
-          percepPorCliente[row.client_id] = { percepcao: row.percepcao as Percepcao, data: row.date };
-        }
-      }
-      if (data.length < 1000) break;
-      cf += 1000;
+    for (const row of percepcoes) {
+      // como vem ordenado desc, o primeiro de cada cliente é o mais recente
+      if (!percepPorCliente[row.client_id]) percepPorCliente[row.client_id] = { percepcao: row.percepcao as Percepcao, data: row.date };
     }
 
     // 3) Monta os itens com prioridade
     const lista: ItemFila[] = clientes.map(c => {
-      const hs = c.bandeira ? scorePorCodigo[String(c.bandeira).trim()] : undefined;
+      const hs = c.bandeira ? notas.get(String(c.bandeira).trim()) : undefined;
       const banda = hs?.banda ?? "N/A";
       const score = hs?.score ?? null;
       const p = percepPorCliente[c.id];

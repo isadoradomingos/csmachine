@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
 import SeletorArea, { type Area } from "@/components/SeletorArea";
 
 // No primeiro acesso (ex.: quem entrou com Google), a pessoa ainda não tem área.
@@ -15,7 +15,7 @@ export default function EscolherAreaPrimeiroAcesso() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       if (!user) return;
       const { data: perfil, error } = await supabase
         .from("profiles").select("area_id").eq("id", user.id).maybeSingle();

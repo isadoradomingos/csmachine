@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef, Suspense } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
+import { buscarTudo, carregarScores, scorePorCodigo } from "@/lib/base";
 import type { Profile, Client } from "@/lib/types";
 import { operacaoLabel } from "@/lib/labels";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -20,7 +21,7 @@ import EscolherAreaPrimeiroAcesso from "@/components/EscolherAreaPrimeiroAcesso"
 
 type ConsultoriaCliente = { id: string; marca: string; bandeira: string | null; csm_id: string | null };
 type ConsultoriaMes = { client_id: string; date: string; clients: ConsultoriaCliente | ConsultoriaCliente[] | null };
-type ContatoMin = { client_id: string; date: string; type: string };
+type ContatoMin = { client_id: string; date: string; type: string; percepcao: string | null };
 
 type ModalClient = {
   id: string;
@@ -39,6 +40,7 @@ function DashboardInner() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
+  const [carteiraPronta, setCarteiraPronta] = useState(false);
   const [search, setSearch] = useState("");
   // Aba inicial: painel geral para todos. Quem tem carteira pode preferir abrir nela
   // (o app lembra a última escolha entre Painel geral e Minha carteira neste navegador).
@@ -99,11 +101,15 @@ function DashboardInner() {
   }
 
   const load = useCallback(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await usuarioAtual();
     if (!user) { router.push("/login"); return; }
 
     // Papéis do usuário logado
-    const { data: rolesUser } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+    const buscarPerfil = (id: string) => supabase.from("profiles").select("*").eq("id", id).single();
+    const [{ data: rolesUser }, { data: perfilPedido }] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", user.id),
+      buscarPerfil(csmParam ?? user.id),
+    ]);
     const listaRoles = (rolesUser ?? []).map((r: { role: string }) => r.role);
     const ehCsm = listaRoles.some(r => r === "csm" || r === "csm_admin");
     const ehAdmin = listaRoles.some(r => r === "admin" || r === "csm_admin");
@@ -129,87 +135,69 @@ function DashboardInner() {
     }
     setViewingOther(ehOutro);
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", targetId)
-      .single();
-    setProfile(profile);
-
-    const { data: clients } = await supabase
-      .from("clients")
-      .select("id, marca, bandeira, operacao, plano, cluster, status, last_contact, telefone, email, representante_legal")
-      .eq("csm_id", targetId)
-      .eq("status", "ativo")
-      .order("marca")
-      .limit(10000);
-    setClients(clients ?? []);
+    setProfile(targetId === (csmParam ?? user.id) ? perfilPedido : (await buscarPerfil(targetId)).data);
+    setLoading(false); // o Painel geral já pode aparecer; a carteira continua carregando
 
     const startOfMonth = new Date();
     startOfMonth.setDate(1);
-    const { data: consultoriasDoMes } = await supabase
-      .from("client_contacts")
-      .select("client_id, date, type, clients!inner(id, marca, bandeira, csm_id)").eq("conta_cs", true)
-      .neq("type", "tentativa")
-      .eq("clients.csm_id", targetId)
-      .gte("date", startOfMonth.toISOString().split("T")[0])
-      .order("date", { ascending: false });
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const ha30Dias = thirtyDaysAgo.toISOString().split("T")[0];
+
+    const [{ data: clients }, { data: consultoriasDoMes }, contatos, scores] = await Promise.all([
+      supabase
+        .from("clients")
+        .select("id, marca, bandeira, operacao, plano, cluster, status, last_contact, telefone, email, representante_legal")
+        .eq("csm_id", targetId)
+        .eq("status", "ativo")
+        .order("marca")
+        .limit(10000),
+      supabase
+        .from("client_contacts")
+        .select("client_id, date, type, clients!inner(id, marca, bandeira, csm_id)").eq("conta_cs", true)
+        .neq("type", "tentativa")
+        .eq("clients.csm_id", targetId)
+        .gte("date", startOfMonth.toISOString().split("T")[0])
+        .order("date", { ascending: false }),
+      // Todos os contatos da carteira, do mais novo para o mais antigo: deles sai tudo o que vem abaixo
+      buscarTudo<ContatoMin>((de, ate, contar) => supabase
+        .from("client_contacts")
+        .select("client_id, date, type, percepcao, clients!inner(csm_id)", contar).eq("conta_cs", true)
+        .eq("clients.csm_id", targetId)
+        .order("date", { ascending: false }).order("id")
+        .range(de, ate)).catch(() => []),
+      carregarScores().catch(() => []),
+    ]);
+    const carteira = (clients ?? []) as Client[];
+    setClients(carteira);
     setConsultoriasMes(consultoriasDoMes ?? []);
     setContactCount((consultoriasDoMes ?? []).length);
 
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    const { data: tentativas } = await supabase
-      .from("client_contacts")
-      .select("client_id").eq("conta_cs", true)
-      .eq("type", "tentativa")
-      .gte("date", thirtyDaysAgo.toISOString().split("T")[0]);
-
+    const porCliente = new Map<string, ContatoMin[]>();
+    for (const c of contatos) {
+      if (!porCliente.has(c.client_id)) porCliente.set(c.client_id, []);
+      porCliente.get(c.client_id)!.push(c);
+    }
+    const notas = scorePorCodigo(scores);
     const tentMap: Record<string, number> = {};
-    (tentativas ?? []).forEach((t: { client_id: string }) => {
-      tentMap[t.client_id] = (tentMap[t.client_id] ?? 0) + 1;
-    });
-    setTentativasMap(tentMap);
-
-    const { data: consultorias } = await supabase
-      .from("client_contacts")
-      .select("client_id").eq("conta_cs", true)
-      .neq("type", "tentativa")
-      .gte("date", thirtyDaysAgo.toISOString().split("T")[0]);
-
-    const consultSet = new Set((consultorias ?? []).map((c: { client_id: string }) => c.client_id));
-    setConsultoriasSet(consultSet);
-
-    const { data: todosContatos } = await supabase
-      .from("client_contacts")
-      .select("client_id").eq("conta_cs", true);
-
-    const comHistorico = new Set((todosContatos ?? []).map((c: { client_id: string }) => c.client_id));
-    const semHistorico = new Set((clients ?? []).map((c: Client) => c.id).filter((id: string) => !comHistorico.has(id)));
-    setSemHistoricoSet(semHistorico);
-
-    // Calcular clientes com 3+ tentativas de contato sem retorno
-    const { data: allContacts } = await supabase
-      .from("client_contacts")
-      .select("client_id, date, type").eq("conta_cs", true)
-      .in("client_id", (clients ?? []).map((c: Client) => c.id))
-      .order("date", { ascending: false });
-
+    const comContato = new Set<string>();
+    const semHistorico = new Set<string>();
     const semRetorno: ModalClient[] = [];
-    const clientContactsMap: Record<string, ContatoMin[]> = {};
-    (allContacts ?? []).forEach((c: ContatoMin) => {
-      if (!clientContactsMap[c.client_id]) clientContactsMap[c.client_id] = [];
-      clientContactsMap[c.client_id].push(c);
-    });
+    const bandaMap: Record<string, string> = {};
+    const percepMap: Record<string, string> = {};
 
-    (clients ?? []).forEach((client: Client) => {
-      const contatos = clientContactsMap[client.id] ?? [];
-      const ultimoEfetivo = contatos.find((c: ContatoMin) => c.type !== "tentativa");
-      const tentativasApos = ultimoEfetivo
-        ? contatos.filter((c: ContatoMin) => c.type === "tentativa" && c.date > ultimoEfetivo.date)
-        : contatos.filter((c: ContatoMin) => c.type === "tentativa");
+    for (const client of carteira) {
+      const lista = porCliente.get(client.id) ?? [];
+      if (lista.length === 0) semHistorico.add(client.id);
 
+      const recentes = lista.filter(c => c.date >= ha30Dias);
+      const tentativas = recentes.filter(c => c.type === "tentativa").length;
+      if (tentativas > 0) tentMap[client.id] = tentativas;
+      if (recentes.length > tentativas) comContato.add(client.id);
+
+      // 3 ou mais tentativas depois do último contato efetivo
+      const ultimoEfetivo = lista.find(c => c.type !== "tentativa");
+      const tentativasApos = lista.filter(c => c.type === "tentativa" && (!ultimoEfetivo || c.date > ultimoEfetivo.date));
       if (tentativasApos.length >= 3) {
         semRetorno.push({
           id: client.id,
@@ -220,54 +208,19 @@ function DashboardInner() {
           tentativasSemRetorno: tentativasApos.length,
         });
       }
-    });
 
+      const banda = client.bandeira ? notas.get(String(client.bandeira).trim())?.banda : undefined;
+      if (banda) bandaMap[client.id] = banda;
+      const percepcao = lista.find(c => c.percepcao)?.percepcao;
+      if (percepcao) percepMap[client.id] = percepcao;
+    }
+    setTentativasMap(tentMap);
+    setConsultoriasSet(comContato);
+    setSemHistoricoSet(semHistorico);
     setSemRetornoClients(semRetorno);
-
-    // Health Score por cliente (casa pelo código = clients.bandeira) e percepção mais recente
-    const bandaPorCodigo: Record<string, string> = {};
-    let hf = 0;
-    for (;;) {
-      const { data, error } = await supabase.from("hs_scores").select("tipo, codigo, codigo_matriz, banda").range(hf, hf + 999);
-      if (error || !data || data.length === 0) break;
-      for (const r of data as { tipo: string; codigo: string | null; codigo_matriz: string | null; banda: string }[]) {
-        if (r.tipo === "rede" && r.codigo_matriz) {
-          bandaPorCodigo[String(r.codigo_matriz).trim()] = r.banda;
-        } else if (r.tipo === "central" && r.codigo) {
-          const k = String(r.codigo).trim();
-          if (!bandaPorCodigo[k]) bandaPorCodigo[k] = r.banda;
-        }
-      }
-      if (data.length < 1000) break;
-      hf += 1000;
-    }
-    const bandaMap: Record<string, string> = {};
-    (clients ?? []).forEach((c: Client) => { const b = c.bandeira ? bandaPorCodigo[String(c.bandeira).trim()] : undefined; if (b) bandaMap[c.id] = b; });
     setBandaPorCliente(bandaMap);
-
-    // Percepção mais recente por cliente
-    const ids = (clients ?? []).map((c: Client) => c.id);
-    const percepMap: Record<string, string> = {};
-    if (ids.length > 0) {
-      let pf = 0;
-      for (;;) {
-        const { data, error } = await supabase.from("client_contacts")
-          .select("client_id, date, percepcao").eq("conta_cs", true)
-          .in("client_id", ids)
-          .not("percepcao", "is", null)
-          .order("date", { ascending: false })
-          .range(pf, pf + 999);
-        if (error || !data || data.length === 0) break;
-        for (const row of data as { client_id: string; percepcao: string }[]) {
-          if (!percepMap[row.client_id]) percepMap[row.client_id] = row.percepcao;
-        }
-        if (data.length < 1000) break;
-        pf += 1000;
-      }
-    }
     setPercepcaoPorCliente(percepMap);
-
-    setLoading(false);
+    setCarteiraPronta(true);
   }, [router, csmParam]);
 
   useEffect(() => {
@@ -351,7 +304,7 @@ function DashboardInner() {
         <EscolherAreaPrimeiroAcesso />
         <TituloPagina
           titulo={viewingOther ? `Carteira de ${profile?.full_name ?? ""}` : `Olá, ${profile?.full_name?.split(" ")[0] ?? ""}`}
-          descricao={abaAtiva === "geral" ? "Visão geral da base de clientes" : `${clients.length} clientes ${viewingOther ? "nesta" : "na sua"} carteira`}
+          descricao={abaAtiva === "geral" ? "Visão geral da base de clientes" : !carteiraPronta ? "Carregando a carteira..." : `${clients.length} clientes ${viewingOther ? "nesta" : "na sua"} carteira`}
         />
         <Abas
           ativa={abaAtiva}
@@ -362,7 +315,8 @@ function DashboardInner() {
           ]}
         />
 
-        {abaAtiva === "carteira" && temCarteira && (
+        {abaAtiva !== "geral" && temCarteira && !carteiraPronta && <div className="h-64 animate-pulse rounded-2xl bg-cartao border border-slate-200/80" />}
+        {abaAtiva === "carteira" && temCarteira && carteiraPronta && (
         <>
         {/* Painel de progresso */}
         {(() => {
@@ -611,7 +565,7 @@ function DashboardInner() {
           </div>
         )}
 
-        {abaAtiva === "exportar" && temCarteira && (
+        {abaAtiva === "exportar" && temCarteira && carteiraPronta && (
           <ExportarClientes
             clientes={clients}
             bandaPorCliente={bandaPorCliente}

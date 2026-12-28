@@ -3,6 +3,7 @@
 import { useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
+import { limparBase } from "@/lib/base";
 import Pagina, { TituloPagina } from "@/components/Pagina";
 import { useRouter } from "next/navigation";
 
@@ -350,6 +351,7 @@ export default function ImportarPage() {
       await supabase.from("clients").update({ status: "inativo" }).in("id", ids.slice(i, i + 100));
     }
     setInativadosCount(ids.length);
+    limparBase();
 
     setProgresso("");
     setRows(gravadas);

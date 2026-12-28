@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, usuarioAtual } from "@/lib/supabase";
+import { limparBase } from "@/lib/base";
 import type { Client } from "@/lib/types";
 import { operacaoLabel } from "@/lib/labels";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
@@ -316,7 +317,7 @@ export default function ClientPage() {
   }
 
   async function logAudit(action: string, entity: string, field?: string, oldValue?: string, newValue?: string) {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await usuarioAtual();
     if (!user) return;
     await supabase.from("client_audit").insert({
       client_id: id,
@@ -395,14 +396,16 @@ export default function ClientPage() {
 
   useEffect(() => {
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await usuarioAtual();
       if (!user) { router.push("/login"); return; }
 
-      const { data: client } = await supabase
-        .from("clients")
-        .select("*")
-        .eq("id", id)
-        .single();
+      const [{ data: client }, { data: rolesCarteira }, { data: perfis }] = await Promise.all([
+        supabase.from("clients").select("*").eq("id", id).single(),
+        supabase.from("user_roles").select("user_id").eq("role", "csm"),
+        supabase.from("profiles").select("id, full_name").order("full_name"),
+        loadContacts(),
+        loadAudit(),
+      ]);
 
       if (!client) { router.push("/dashboard"); return; }
       setClient(client);
@@ -412,28 +415,13 @@ export default function ClientPage() {
       // Health Score: casa o código do cliente (bandeira) com a central/rede
       void carregarHealthScore(client.bandeira);
 
-      if (client.csm_id) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("id", client.csm_id)
-          .single();
-        setCsm(profile);
-      }
+      const pessoas = (perfis ?? []) as { id: string; full_name: string }[];
+      setCsm(pessoas.find(p => p.id === client.csm_id) ?? null);
 
       // Lista de quem tem carteira (papel csm), para o dropdown de reatribuição.
       // Usuários de outras áreas sem carteira não aparecem.
-      const { data: rolesCarteira } = await supabase.from("user_roles").select("user_id").eq("role", "csm");
-      const idsCarteira = (rolesCarteira ?? []).map((r: { user_id: string }) => r.user_id);
-      const { data: todosCsms } = await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", idsCarteira)
-        .order("full_name");
-      if (todosCsms) setCsmsList(todosCsms as { id: string; full_name: string }[]);
-
-      await loadContacts();
-      await loadAudit();
+      const comCarteira = new Set((rolesCarteira ?? []).map((r: { user_id: string }) => r.user_id));
+      setCsmsList(pessoas.filter(p => comCarteira.has(p.id)));
       setLoading(false);
     }
     load();
@@ -523,6 +511,7 @@ export default function ClientPage() {
       email: infoForm.email || null,
     };
     const { error } = await supabase.from("clients").update(updateObj).eq("id", id);
+    limparBase();
 
     if (!error) {
       // registra no histórico as mudanças relevantes

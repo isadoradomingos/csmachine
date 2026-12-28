@@ -20,7 +20,9 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  // Confere a assinatura da sessão aqui mesmo, sem consultar o Supabase a cada página.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims;
 
   // Estas rotas /api são chamadas pelo agendador da Vercel (sem login); elas mesmas exigem o CRON_SECRET ou a sessão.
   const publicPaths = ["/login", "/auth/callback", "/api/sync-bugs", "/api/agenda/sincronizar"];

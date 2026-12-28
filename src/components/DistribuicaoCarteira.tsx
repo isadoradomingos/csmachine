@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { carregarClientes } from "@/lib/base";
 import { OPERACAO_LABEL } from "@/lib/labels";
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar,
@@ -38,24 +39,11 @@ export default function DistribuicaoCarteira() {
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    type Row = { id: string; marca: string; cluster: string | null; operacao: string | null; csm_id: string | null };
-    const rows: Row[] = [];
-    let from = 0;
-    for (;;) {
-      const { data, error } = await supabase
-        .from("clients")
-        .select("id, marca, cluster, operacao, csm_id")
-        .eq("status", "ativo")
-        .order("marca")
-        .range(from, from + 999);
-      if (error || !data || data.length === 0) break;
-      rows.push(...(data as Row[]));
-      if (data.length < 1000) break;
-      from += 1000;
-    }
-
-    // nomes dos CSMs
-    const { data: perfis } = await supabase.from("profiles").select("id, full_name");
+    const [todos, { data: perfis }] = await Promise.all([
+      carregarClientes().catch(() => []),
+      supabase.from("profiles").select("id, full_name"), // nomes dos CSMs
+    ]);
+    const rows = todos.filter(c => c.status === "ativo");
     const nomePorId: Record<string, string> = {};
     (perfis ?? []).forEach((p: { id: string; full_name: string }) => { nomePorId[p.id] = p.full_name; });
 
