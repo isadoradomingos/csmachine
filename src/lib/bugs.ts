@@ -46,8 +46,8 @@ export function corImpacto(i: string | null): string {
   return "bg-slate-100 text-slate-600";
 }
 
-/** Correção feita só no backend: já vale para o cliente, sem precisar de deploy. Conta como corrigido. */
-const STATUS_SEM_DEPLOY = "Corrigido sem deploy";
+/** Já resolvidos para o cliente, mesmo sem "Em produção": correção só no backend ou por reversão. */
+const STATUS_CORRIGIDOS = ["Corrigido sem deploy", "Corrigido com reversão"];
 
 /** Separa os ids em partes de 200 (limite do endereço da consulta) e busca todas juntas. */
 async function porPartes<T>(ids: number[], buscar: (parte: number[]) => Promise<T[]>): Promise<T[]> {
@@ -59,7 +59,7 @@ async function porPartes<T>(ids: number[], buscar: (parte: number[]) => Promise<
 export async function carregarBugsAbertos(): Promise<{ bugs: Bug[]; vinculos: VinculoBug[] }> {
   const bugs = await buscarTudo<Bug>((de, ate, contar) =>
     supabase.from("monday_bugs").select(CAMPOS_BUG, contar).eq("em_aberto", true)
-      .neq("status_correcao", STATUS_SEM_DEPLOY).order("item_id").range(de, ate));
+      .not("status_correcao", "in", `(${STATUS_CORRIGIDOS.map(s => `"${s}"`).join(",")})`).order("item_id").range(de, ate));
   const vinculos = await porPartes(bugs.map(b => b.item_id), parte => buscarTudo<VinculoBug>((de, ate, contar) =>
     supabase.from("monday_bug_centrais").select(CAMPOS_VINCULO, contar).in("bug_item_id", parte)
       .order("bug_item_id").order("ticket_item_id").order("bandeira").range(de, ate)));
@@ -77,7 +77,7 @@ export async function carregarBugsDaCentral(bandeira: string): Promise<{ bugs: B
   const bugs = await porPartes([...new Set(vinculos.map(v => v.bug_item_id))], async parte => {
     const { data, error } = await supabase.from("monday_bugs").select(CAMPOS_BUG).in("item_id", parte);
     if (error) throw new Error(error.message);
-    return ((data ?? []) as Bug[]).map(b => ({ ...b, em_aberto: b.em_aberto && b.status_correcao !== STATUS_SEM_DEPLOY }));
+    return ((data ?? []) as Bug[]).map(b => ({ ...b, em_aberto: b.em_aberto && !STATUS_CORRIGIDOS.includes(b.status_correcao ?? "") }));
   });
   return { bugs, vinculos };
 }
