@@ -38,7 +38,7 @@ export function SeletorPercepcao({
               className="text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors"
               style={ativo
                 ? { backgroundColor: op.cor, borderColor: "transparent", color: "white" }
-                : { backgroundColor: "white", borderColor: "#e2e8f0", color: "#64748b" }}
+                : { backgroundColor: "transparent", borderColor: "var(--color-slate-200)", color: "var(--color-gray-500)" }}
             >
               <span
                 className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle"
@@ -70,7 +70,7 @@ export function EtiquetaPercepcao({ value, data }: { value: Percepcao; data?: st
   return (
     <span
       className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium"
-      style={{ backgroundColor: info.cor + "1a", color: info.cor }}
+      style={{ backgroundColor: info.cor + "1a", color: `color-mix(in srgb, ${info.cor} 65%, var(--color-gray-900))` }}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: info.cor }} />
       {info.rotulo}

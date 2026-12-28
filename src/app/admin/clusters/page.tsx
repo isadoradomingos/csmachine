@@ -5,8 +5,8 @@
 
 import { useState } from "react";
 import * as XLSX from "xlsx";
+import Pagina, { TituloPagina } from "@/components/Pagina";
 import { useRouter } from "next/navigation";
-import LogoInicio from "@/components/LogoInicio";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 
 type Linha = { bandeira: string; cluster: string };
@@ -67,24 +67,14 @@ export default function AtualizarClusters() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
-      <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-        <div>
-          <LogoInicio />
-        </div>
-        <button onClick={() => router.back()} className="text-sm text-gray-500 hover:text-gray-700">← Voltar</button>
-      </header>
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-slate-400">Administração</p>
-          <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mt-1">Atualizar clusters</h2>
-          <p className="text-gray-400 text-sm mt-1">
-            Envie uma planilha com as colunas <b>Código</b> (da central) e <b>Cluster</b> (A, B ou C). Só o cluster é alterado.
-            Nada é gravado até você confirmar.
-          </p>
-        </div>
+    <Pagina>
+        <TituloPagina
+          voltar={{ rotulo: "Importar carteira", onClick: () => router.push("/admin/importar") }}
+          titulo="Atualizar clusters"
+          descricao={<>Envie uma planilha com as colunas <b>Código</b> (da central) e <b>Cluster</b> (A, B ou C). Só o cluster é alterado. Nada é gravado até você confirmar.</>}
+        />
 
-        <section className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+        <section className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
           <label className="block">
             <span className="text-sm font-medium text-gray-700">Planilha</span>
             <input
@@ -100,7 +90,7 @@ export default function AtualizarClusters() {
           </label>
           <button
             onClick={() => enviar(true)} disabled={ocupado || linhas.length === 0}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-marca text-white hover:bg-marca-forte disabled:opacity-50"
           >
             {ocupado && !previa ? "Analisando..." : "Analisar"}
           </button>
@@ -111,7 +101,7 @@ export default function AtualizarClusters() {
         )}
 
         {previa && (
-          <section className="bg-white dark:bg-slate-50 rounded-2xl border border-blue-200 shadow-sm p-6 space-y-4">
+          <section className="bg-cartao rounded-2xl border border-blue-200 shadow-sm p-6 space-y-4">
             <h3 className="font-medium text-gray-900">Prévia</h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
               <Numero rotulo="Vão mudar" valor={previa.mudancas} destaque />
@@ -142,14 +132,13 @@ export default function AtualizarClusters() {
             )}
             <button
               onClick={() => enviar(false)} disabled={ocupado || previa.mudancas === 0}
-              className="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-marca text-white hover:bg-marca-forte disabled:opacity-50"
             >
               {ocupado ? "Gravando..." : `Confirmar e atualizar ${previa.mudancas} centrais`}
             </button>
           </section>
         )}
-      </main>
-    </div>
+      </Pagina>
   );
 }
 

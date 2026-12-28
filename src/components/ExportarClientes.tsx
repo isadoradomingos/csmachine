@@ -59,7 +59,7 @@ export default function ExportarClientes({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
+      <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
         <h3 className="font-medium text-gray-900 mb-1">Exportar para envio de mensagens</h3>
         <p className="text-xs text-gray-400 mb-5">
           Gera uma planilha (CSV) no formato da ferramenta de envio, com os clientes da sua carteira.
@@ -75,7 +75,7 @@ export default function ExportarClientes({
               className={`text-left px-4 py-3 rounded-xl border transition-colors ${
                 grupo === op.id
                   ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-200"
-                  : "border-slate-200 hover:border-slate-300 bg-white"
+                  : "border-slate-200 hover:border-slate-300 bg-cartao"
               }`}
             >
               <p className="text-sm font-medium text-gray-800">{op.label}</p>
@@ -85,7 +85,7 @@ export default function ExportarClientes({
         </div>
 
         {/* Prévia */}
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-100 border border-slate-200/70 p-4 mb-4">
+        <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-4 mb-4">
           <div className="flex items-center gap-6 flex-wrap">
             <div>
               <p className="text-2xl font-semibold text-gray-900">{previa.incluidos}</p>
@@ -143,14 +143,14 @@ export default function ExportarClientes({
 
         {/* Formato */}
         <p className="text-xs text-gray-400 mb-4">
-          Formato do arquivo: <span className="font-mono bg-slate-100 dark:bg-slate-200 px-1.5 py-0.5 rounded">phone, name, email</span>
+          Formato do arquivo: <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded">phone, name, email</span>
           {" "}(telefone, representante legal, e-mail).
         </p>
 
         <button
           onClick={exportar}
           disabled={previa.incluidos === 0 || (previa.semTelefone > 0 && !confirmouSemTel)}
-          className="w-full sm:w-auto rounded-lg bg-blue-600 text-white px-5 py-2.5 text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full sm:w-auto rounded-lg bg-marca text-white px-5 py-2.5 text-sm font-medium hover:bg-marca-forte disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {previa.incluidos === 0
             ? "Nenhum cliente para exportar"

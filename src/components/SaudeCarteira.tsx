@@ -167,7 +167,7 @@ export default function SaudeCarteira() {
   }, [redesDoCsm, filtroBanda, busca]);
 
   return (
-    <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-5">
+    <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5">
       <div className="flex items-start justify-between gap-4 flex-wrap mb-1">
         <div>
           <p className="text-sm font-medium text-gray-700">Saúde da carteira (Health Score)</p>
@@ -180,7 +180,7 @@ export default function SaudeCarteira() {
           <select
             value={filtroCsm}
             onChange={e => { setFiltroCsm(e.target.value); setFiltroBanda(null); }}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="rounded-lg border border-slate-200 bg-cartao px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="">Todos os CSMs</option>
             {csms.map(c => (
@@ -191,7 +191,7 @@ export default function SaudeCarteira() {
       </div>
 
       {carregando ? (
-        <div className="h-64 animate-pulse rounded-xl bg-slate-50 dark:bg-slate-100" />
+        <div className="h-64 animate-pulse rounded-xl bg-slate-50" />
       ) : semDados ? (
         <div className="py-12 text-center">
           <p className="text-sm text-gray-400">Nenhum health score calculado ainda.</p>
@@ -202,7 +202,7 @@ export default function SaudeCarteira() {
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <ResponsiveContainer width="100%" height={240}>
               <PieChart>
-                <Pie
+                <Pie stroke="var(--cartao)"
                   data={dadosDonut}
                   dataKey="valor"
                   nameKey="banda"
@@ -221,7 +221,7 @@ export default function SaudeCarteira() {
                     <Cell key={i} fill={d.cor} opacity={filtroBanda && filtroBanda !== d.bandaKey ? 0.35 : 1} />
                   ))}
                 </Pie>
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" }} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--color-slate-200)", background: "var(--cartao)", color: "var(--color-gray-900)" }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
               </PieChart>
             </ResponsiveContainer>
@@ -236,7 +236,7 @@ export default function SaudeCarteira() {
             <div className="flex items-center gap-2 flex-wrap mb-3">
               <button
                 onClick={() => setFiltroBanda(null)}
-                className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${filtroBanda === null ? "border-transparent bg-slate-700 text-white" : "border-slate-200 text-gray-500 bg-white hover:bg-slate-100"}`}
+                className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${filtroBanda === null ? "border-transparent bg-marca text-white" : "border-slate-200 text-gray-500 bg-cartao hover:bg-slate-100"}`}
               >
                 Todas
               </button>
@@ -247,7 +247,7 @@ export default function SaudeCarteira() {
                   className="text-xs px-2.5 py-1 rounded-full border transition-colors"
                   style={filtroBanda === b
                     ? { backgroundColor: CORES[b], borderColor: "transparent", color: "white" }
-                    : { backgroundColor: "white", borderColor: "#e2e8f0", color: "#64748b" }}
+                    : { backgroundColor: "white", borderColor: "var(--color-slate-200)", color: "var(--color-gray-500)" }}
                 >
                   {ROTULO_CURTO[b]}
                 </button>

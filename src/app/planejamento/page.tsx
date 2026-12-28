@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import Pagina, { TituloPagina, Segmentos } from "@/components/Pagina";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 import { dataLonga, diaMes, nomeDia, paraTexto, rotuloSemana, segundaDaSemana, somarDias } from "@/lib/semana";
-import MenuLateral from "@/components/MenuLateral";
-import LogoInicio from "@/components/LogoInicio";
 import SeletorArea, { type Area } from "@/components/SeletorArea";
 import ListaDia from "@/components/planejamento/ListaDia";
 import BarraAgenda from "@/components/planejamento/BarraAgenda";
@@ -242,32 +241,16 @@ export default function PlanejamentoPage() {
     aoMarcar: (t: Tarefa) => alterar(t.id, { feito: !t.feito }),
   };
 
-  const botaoVisao = (ativo: boolean) =>
-    `px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${ativo ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-slate-100"}`;
-  const botaoSemana = "h-9 min-w-9 px-2 rounded-lg border border-slate-200 bg-white text-sm text-gray-600 hover:bg-slate-50";
+  const botaoSemana = "h-9 min-w-9 px-2 rounded-lg border border-slate-200 bg-cartao text-sm text-gray-600 hover:bg-slate-50";
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
-      <header className="lg:hidden sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center gap-2">
-        <MenuLateral />
-        <LogoInicio />
-      </header>
-
-      <main className="max-w-[1500px] mx-auto px-4 sm:px-6 py-8 space-y-5">
-        <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Planejamento semanal</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-            Organize as tarefas da sua semana por dia. Todo mundo vê o planejamento de todos; cada um altera só o seu.
-          </p>
-        </div>
+    <Pagina larga>
+        <TituloPagina titulo="Planejamento semanal" descricao="Organize as tarefas da sua semana por dia. Todo mundo vê o planejamento de todos; cada um altera só o seu." />
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1">
-            <button type="button" aria-pressed={visao === "minha"} onClick={() => setVisao("minha")} className={botaoVisao(visao === "minha")}>Minha semana</button>
-            <button type="button" aria-pressed={visao === "equipe"} onClick={() => setVisao("equipe")} className={botaoVisao(visao === "equipe")}>Equipe toda</button>
-          </div>
+          <Segmentos rotulo="Visão" valor={visao} aoMudar={setVisao} opcoes={[{ valor: "minha", texto: "Minha semana" }, { valor: "equipe", texto: "Equipe toda" }]} />
           {visao === "equipe" && (
-            <div className="w-56 bg-white rounded-lg" aria-label="Área da equipe">
+            <div className="w-56 bg-cartao rounded-lg" aria-label="Área da equipe">
               <SeletorArea areas={areas} value={area} onChange={setArea} vazio="Todas as áreas" />
             </div>
           )}
@@ -276,7 +259,7 @@ export default function PlanejamentoPage() {
               <button type="button" onClick={() => mudarSemana(segundaDaSemana(hoje))} className={`${botaoSemana} px-3`}>Esta semana</button>
             )}
             <button type="button" aria-label="Semana anterior" onClick={() => semana && mudarSemana(somarDias(semana, -7))} className={botaoSemana}>‹</button>
-            <span className="min-w-32 text-center text-sm font-medium text-gray-900 dark:text-white">{semana && rotuloSemana(semana)}</span>
+            <span className="min-w-32 text-center text-sm font-medium text-gray-900">{semana && rotuloSemana(semana)}</span>
             <button type="button" aria-label="Próxima semana" onClick={() => semana && mudarSemana(somarDias(semana, 7))} className={botaoSemana}>›</button>
           </div>
         </div>
@@ -301,11 +284,11 @@ export default function PlanejamentoPage() {
           <p className="text-sm text-slate-400 py-10 text-center">Carregando...</p>
         ) : pessoaVista ? (
           <>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500">
               {!minhaSemana && (
                 <>
-                  <button type="button" onClick={() => setVisao("equipe")} className="hover:text-gray-700 dark:hover:text-white">← Equipe toda</button>
-                  <span className="font-semibold text-gray-900 dark:text-white">Semana de {nomeDe(pessoaVista)}</span>
+                  <button type="button" onClick={() => setVisao("equipe")} className="hover:text-gray-700">← Equipe toda</button>
+                  <span className="font-semibold text-gray-900">Semana de {nomeDe(pessoaVista)}</span>
                 </>
               )}
               <span>{visiveis.length === 0 ? "Nenhuma tarefa nesta semana" : `${feitas} de ${visiveis.length} ${visiveis.length === 1 ? "tarefa concluída" : "tarefas concluídas"}`}</span>
@@ -313,7 +296,7 @@ export default function PlanejamentoPage() {
             <div className="overflow-x-auto pb-2">
               <div className="grid gap-3 md:grid-cols-[repeat(var(--dias),minmax(9rem,1fr))]" style={{ "--dias": dias.length } as React.CSSProperties}>
                 {dias.map(d => (
-                  <section key={d} aria-label={dataLonga(d)} className={`flex flex-col rounded-2xl border bg-white dark:bg-slate-50 p-3 md:min-h-[55vh] ${d === hoje ? "border-blue-400 ring-1 ring-blue-400" : "border-slate-200"}`}>
+                  <section key={d} aria-label={dataLonga(d)} className={`flex flex-col rounded-2xl border bg-cartao p-3 md:min-h-[55vh] ${d === hoje ? "border-blue-400 ring-1 ring-blue-400" : "border-slate-200"}`}>
                     <h2 className="flex items-baseline justify-between gap-2 px-1 pb-3">
                       <span className={`text-sm font-semibold capitalize ${d === hoje ? "text-blue-600" : "text-gray-900"}`}>{nomeDia(d)}</span>
                       <span className="text-xs text-gray-400">{d === hoje ? "hoje · " : ""}{diaMes(d)}</span>
@@ -341,9 +324,9 @@ export default function PlanejamentoPage() {
             </div>
           </>
         ) : equipe.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-slate-400 py-10 text-center">Ninguém cadastrado nesta área.</p>
+          <p className="text-sm text-gray-500 py-10 text-center">Ninguém cadastrado nesta área.</p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:bg-slate-50">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-cartao">
             <table className="w-full min-w-[900px] table-fixed border-collapse">
               <thead>
                 <tr className="border-b border-slate-200">
@@ -380,7 +363,7 @@ export default function PlanejamentoPage() {
             </table>
           </div>
         )}
-      </main>
+      
 
       {aberta && (
         <ModalTarefa
@@ -403,6 +386,6 @@ export default function PlanejamentoPage() {
           }}
         />
       )}
-    </div>
+    </Pagina>
   );
 }

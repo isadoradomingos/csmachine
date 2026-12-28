@@ -51,7 +51,7 @@ export function useTiposContato() {
   const porChave = Object.fromEntries((tipos ?? []).map(t => [t.chave, t]));
 
   function rotulo(chave: string): string {
-    return porChave[chave]?.rotulo ?? PADRAO[chave]?.rotulo ?? chave.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase());
+    return porChave[chave]?.rotulo ?? PADRAO[chave]?.rotulo ?? chave.replace(/_/g, " ").replace(/(^|\s)\p{L}/gu, l => l.toUpperCase());
   }
   function cor(chave: string): string {
     return porChave[chave]?.cor ?? PADRAO[chave]?.cor ?? "#64748b";

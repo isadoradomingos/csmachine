@@ -6,9 +6,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import MenuLateral from "@/components/MenuLateral";
 import { fetchAdmin } from "@/lib/fetchAdmin";
-import LogoInicio from "@/components/LogoInicio";
+import Pagina, { TituloPagina, Segmentos, BOTAO_SECUNDARIO } from "@/components/Pagina";
 import ListaBugs, { type InfoBug } from "@/components/ListaBugs";
 import {
   carregarBugsAbertos, ultimaSincronizacao, limparResumoBugs, formatarDataHora, corImpacto, ehGrave, carregarLinkMonday,
@@ -157,55 +156,30 @@ export default function PainelBugs() {
   const alternar = (d: Detalhe) => setDetalhe(atual => (atual === d ? null : d));
   const abrirCentral = (id: string) => router.push(`/clients/${id}?aba=bugs`);
 
-  const botao = (ativo: boolean) =>
-    `px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${ativo ? "bg-blue-600 text-white" : "bg-white text-gray-600 border border-slate-200 hover:bg-slate-50"}`;
-
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
-      <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <MenuLateral />
-          <LogoInicio />
-        </div>
-        <button onClick={() => router.push("/dashboard")} className="text-sm text-gray-500 hover:text-gray-700">← Início</button>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Bugs nas centrais</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-            Bugs em aberto no Monday ligados às centrais pelos tickets de suporte · última atualização {formatarDataHora(sync)}
-          </p>
-        </div>
-          {ehAdmin && (
-            <button
-              onClick={sincronizarAgora}
-              disabled={sincronizando}
-              className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
-            >
+    <Pagina>
+        <TituloPagina
+          titulo="Bugs nas centrais"
+          descricao={<>Bugs em aberto no Monday ligados às centrais pelos tickets de suporte.{!carregando && <> Última atualização: {formatarDataHora(sync)}.</>}</>}
+          acoes={ehAdmin && (
+            <button onClick={sincronizarAgora} disabled={sincronizando} className={BOTAO_SECUNDARIO}>
               {sincronizando ? "Sincronizando..." : "Sincronizar agora"}
             </button>
           )}
-        </div>
+        />
         {avisoSync && (
           <p className={`text-sm rounded-lg px-3 py-2 ${avisoSync.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
             {avisoSync.texto}
           </p>
         )}
 
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => setEscopo("todas")} className={botao(escopo === "todas")}>Todas as centrais</button>
-          <button onClick={() => setEscopo("carteira")} className={botao(escopo === "carteira")}>Minha carteira</button>
-          <span className="w-px bg-slate-300 mx-1" aria-hidden="true" />
-          <button onClick={() => setCluster("")} className={botao(cluster === "")}>Todos os clusters</button>
-          {CLUSTERS.map(c => (
-            <button key={c} onClick={() => setCluster(c)} className={botao(cluster === c)}>Cluster {c}</button>
-          ))}
+        <div className="flex flex-wrap gap-3">
+          <Segmentos rotulo="Centrais" valor={escopo} aoMudar={setEscopo} opcoes={[{ valor: "todas", texto: "Todas as centrais" }, { valor: "carteira", texto: "Minha carteira" }]} />
+          <Segmentos rotulo="Cluster" valor={cluster} aoMudar={setCluster} opcoes={[{ valor: "", texto: "Todos os clusters" }, ...CLUSTERS.map(c => ({ valor: c, texto: `Cluster ${c}` }))]} />
         </div>
 
         {carregando ? (
-          <div className="h-60 animate-pulse rounded-2xl bg-white/70" />
+          <div className="h-60 animate-pulse rounded-2xl bg-cartao" />
         ) : erro ? (
           <p className="text-sm text-red-600">{erro}</p>
         ) : (
@@ -223,7 +197,7 @@ export default function PainelBugs() {
             </p>
 
             {detalhe && (
-              <section className="bg-white dark:bg-slate-50 rounded-2xl border border-blue-200 shadow-sm p-6">
+              <section className="bg-cartao rounded-2xl border border-blue-200 shadow-sm p-6">
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div>
                     <h2 className="font-medium text-gray-900">{TITULOS[detalhe].titulo}</h2>
@@ -248,7 +222,7 @@ export default function PainelBugs() {
               </section>
             )}
 
-            <section className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
+            <section className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
               <h2 className="font-medium text-gray-900">Centrais com bugs em aberto</h2>
               <p className="text-xs text-gray-400 mt-0.5 mb-3">Mais bugs primeiro. Clique para abrir a aba Bugs da central.</p>
               {filtradas.length === 0 ? (
@@ -290,7 +264,7 @@ export default function PainelBugs() {
               )}
             </section>
 
-            <section className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
+            <section className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
               <h2 className="font-medium text-gray-900">Bugs que afetam várias centrais</h2>
               <p className="text-xs text-gray-400 mt-0.5 mb-3">Mais centrais primeiro. Indicam problema de produto, não de um cliente só.</p>
               <ListaBugs
@@ -300,8 +274,7 @@ export default function PainelBugs() {
             </section>
           </>
         )}
-      </main>
-    </div>
+      </Pagina>
   );
 }
 
@@ -322,12 +295,12 @@ function Kpi({ rotulo, valor, nota, alerta, aberto, onClick }: {
     <button
       onClick={onClick}
       aria-expanded={aberto}
-      className={`text-left bg-white dark:bg-slate-50 rounded-2xl border shadow-sm p-4 transition-colors hover:border-blue-300 ${aberto ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-200/80"}`}
+      className={`flex flex-col items-start text-left bg-cartao rounded-2xl border shadow-sm p-4 transition-colors hover:border-blue-300 ${aberto ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-200/80"}`}
     >
       <p className="text-xs text-gray-500">{rotulo}</p>
       <p className={`text-3xl font-semibold mt-1 ${alerta && valor > 0 ? "text-red-600" : "text-gray-900"}`}>{valor}</p>
       <p className="text-xs text-gray-400 mt-0.5">{nota}</p>
-      <p className="text-xs text-blue-600 mt-2">{aberto ? "Fechar lista" : "Ver lista"}</p>
+      <p className="text-xs font-medium text-blue-600 mt-auto pt-2">{aberto ? "Fechar lista" : "Ver lista"}</p>
     </button>
   );
 }

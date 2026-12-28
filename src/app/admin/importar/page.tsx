@@ -3,8 +3,8 @@
 import { useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
+import Pagina, { TituloPagina } from "@/components/Pagina";
 import { useRouter } from "next/navigation";
-import LogoInicio from "@/components/LogoInicio";
 
 // CSM não é obrigatório: cliente sem CSM (ou com CSM não encontrado) entra sem responsável.
 const REQUIRED_FIELDS = ["bandeira", "marca"];
@@ -429,23 +429,16 @@ export default function ImportarPage() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
-      <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <LogoInicio />
-        </div>
-        <button onClick={() => router.back()} className="text-sm text-gray-500 hover:text-gray-700">← Voltar</button>
-      </header>
-      <main className="max-w-4xl mx-auto px-6 py-8 space-y-6">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-slate-400">Administração</p>
-          <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mt-1">Importar carteira</h2>
-          <p className="text-gray-400 text-sm mt-1">Selecione a planilha e clique em Analisar para ver o que será alterado. Nada é gravado até você confirmar.</p>
-          <p className="text-xs text-gray-400 mt-1">
+    <Pagina>
+        <TituloPagina
+          voltar={{ rotulo: "Admin", href: "/admin" }}
+          titulo="Importar carteira"
+          descricao={<>
+            Selecione a planilha e clique em Analisar para ver o que será alterado. Nada é gravado até você confirmar.{" "}
             Só precisa atualizar os clusters?{" "}
-            <button onClick={() => router.push("/admin/clusters")} className="underline hover:text-gray-600">Atualizar apenas o cluster</button>
-          </p>
-        </div>
+            <button onClick={() => router.push("/admin/clusters")} className="font-medium text-blue-600 hover:underline">Atualizar apenas o cluster</button>
+          </>}
+        />
 
         <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5">
           <p className="font-medium text-blue-900 text-sm">Formato esperado</p>
@@ -457,10 +450,9 @@ export default function ImportarPage() {
           </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
-          <h3 className="font-medium text-gray-900 mb-4">Selecionar arquivo CSV</h3>
+        <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Selecionar planilha</h3>
           <input key={fileKey} type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
-          <p className="text-xs text-gray-400 mt-2">Colunas: bandeira*, marca*, operacao*, csm*, cluster, plano</p>
           {erroArquivo && (
             <div className="mt-4 bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700">
               ⚠️ {erroArquivo}
@@ -468,7 +460,7 @@ export default function ImportarPage() {
           )}
           {rows.length > 0 && !analisado && !concluido && (
             <div className="mt-4 flex items-center gap-2">
-              <button onClick={handleAnalisar} disabled={analisando} className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50">
+              <button onClick={handleAnalisar} disabled={analisando} className="text-xs bg-marca text-white px-4 py-2 rounded-lg hover:bg-marca-forte disabled:opacity-50">
                 {analisando ? "Analisando..." : `Analisar ${rows.length} linhas`}
               </button>
               <button onClick={cancelar} disabled={analisando} className="text-xs text-gray-500 hover:text-gray-700 px-3 py-2 disabled:opacity-50">Cancelar</button>
@@ -479,7 +471,7 @@ export default function ImportarPage() {
         {/* Prévia da análise (antes de gravar) */}
         {analisado && !concluido && (
           <>
-            <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200/60">
                 <h3 className="font-medium text-gray-900">Prévia — o que será alterado</h3>
                 <div className="flex gap-6 text-sm flex-wrap mt-2">
@@ -489,7 +481,7 @@ export default function ImportarPage() {
                 </div>
               </div>
               <div className="px-6 py-3 border-b border-slate-200/60">
-                <input type="text" placeholder="Buscar por marca ou central..." value={buscaPrevia} onChange={e => setBuscaPrevia(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white dark:bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="text" placeholder="Buscar por marca ou central..." value={buscaPrevia} onChange={e => setBuscaPrevia(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-cartao px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <ul className="divide-y divide-slate-200/60 max-h-72 overflow-y-auto">
                 {rowsFiltradas.map((r, i) => (
@@ -506,7 +498,7 @@ export default function ImportarPage() {
               </ul>
             </div>
 
-            <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200/60">
                 <h3 className="font-medium text-gray-900">Clientes ativos fora da planilha</h3>
                 <p className="text-xs text-gray-500 mt-1">
@@ -530,7 +522,7 @@ export default function ImportarPage() {
                     <span className="text-gray-400 ml-auto">{selecionados.size} selecionado(s)</span>
                   </div>
                   <div className="px-6 py-3 border-b border-slate-200/60">
-                    <input type="text" placeholder="Buscar por marca ou central..." value={buscaAusentes} onChange={e => setBuscaAusentes(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white dark:bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <input type="text" placeholder="Buscar por marca ou central..." value={buscaAusentes} onChange={e => setBuscaAusentes(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-cartao px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                   </div>
                   <ul className="divide-y divide-slate-200/60 max-h-72 overflow-y-auto">
                     {ausentesFiltrados.length === 0 ? (
@@ -554,14 +546,14 @@ export default function ImportarPage() {
             </div>
 
             {/* Barra de confirmação final */}
-            <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center justify-between flex-wrap gap-3">
+            <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center justify-between flex-wrap gap-3">
               <p className="text-sm text-gray-600">
                 Ao confirmar: <strong>{previa.adicionar}</strong> adicionados, <strong>{previa.atualizar}</strong> atualizados
                 {selecionados.size > 0 && <> e <strong className="text-red-600">{selecionados.size}</strong> inativados</>}.
               </p>
               <div className="flex items-center gap-2">
                 <button onClick={cancelar} disabled={gravando} className="text-xs text-gray-500 hover:text-gray-700 px-3 py-2 disabled:opacity-50">Cancelar</button>
-                <button onClick={handleConfirmar} disabled={gravando} className="text-xs bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                <button onClick={handleConfirmar} disabled={gravando} className="text-xs bg-marca text-white px-5 py-2 rounded-lg hover:bg-marca-forte disabled:opacity-50">
                   {gravando ? (progresso || "Gravando...") : "Confirmar e aplicar"}
                 </button>
               </div>
@@ -571,7 +563,7 @@ export default function ImportarPage() {
 
         {/* Resultado final */}
         {concluido && (
-          <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200/60">
               <h3 className="font-medium text-gray-900">Importação concluída</h3>
               <div className="flex gap-6 text-sm flex-wrap mt-2">
@@ -595,11 +587,10 @@ export default function ImportarPage() {
               ))}
             </ul>
             <div className="px-6 py-4 border-t border-slate-200/60">
-              <button onClick={cancelar} className="text-xs bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Nova importação</button>
+              <button onClick={cancelar} className="text-xs bg-marca text-white px-4 py-2 rounded-lg hover:bg-marca-forte">Nova importação</button>
             </div>
           </div>
         )}
-      </main>
-    </div>
+      </Pagina>
   );
 }

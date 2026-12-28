@@ -64,14 +64,12 @@ export default function BuscaClientes() {
   }, [busca, clientes]);
 
   return (
-    <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-5">
-      <p className="text-sm font-medium text-gray-700 mb-1">Buscar cliente</p>
-      <p className="text-xs text-gray-400 mb-3">Pesquise por nome ou central e abra a ficha completa do cliente</p>
-
+    <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-4">
       <input
         value={busca}
         onChange={e => setBusca(e.target.value)}
-        placeholder="Ex: Buski, Urbano Norte..."
+        aria-label="Buscar cliente"
+        placeholder="Buscar cliente por nome ou código da central"
         className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
       />
 

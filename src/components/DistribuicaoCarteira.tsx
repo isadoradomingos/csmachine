@@ -14,12 +14,12 @@ type ClienteMin = { id: string; marca: string; csm_nome: string };
 
 const CLUSTER_LABEL: Record<string, string> = { A: "A", B: "B", C: "C" };
 
-const CORES_CLUSTER = ["#2563eb", "#8b5cf6", "#f59e0b", "#64748b", "#ec4899", "#14b8a6"];
-const CORES_OPERACAO = ["#2563eb", "#16a34a", "#f59e0b", "#a855f7"];
+const CORES_CLUSTER = ["#0f93b8", "#8b5cf6", "#f59e0b", "var(--color-gray-500)", "#ec4899", "#14b8a6"];
+const CORES_OPERACAO = ["#0f93b8", "#16a34a", "#f59e0b", "#a855f7"];
 
 function label(mapa: Record<string, string>, chave: string): string {
   if (!chave) return "Não definido";
-  return mapa[chave] ?? chave.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase());
+  return mapa[chave] ?? chave.replace(/_/g, " ").replace(/(^|\s)\p{L}/gu, l => l.toUpperCase());
 }
 
 export default function DistribuicaoCarteira() {
@@ -107,17 +107,17 @@ export default function DistribuicaoCarteira() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {/* Por cluster (pizza) */}
-      <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-5">
+      <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5">
         <p className="text-sm font-medium text-gray-700 mb-1">Carteira por cluster</p>
         <p className="text-xs text-gray-400 mb-4">Distribuição dos {total} clientes ativos por nível de atendimento · clique para ver a lista</p>
         {carregando ? (
-          <div className="h-64 animate-pulse rounded-xl bg-slate-50 dark:bg-slate-100" />
+          <div className="h-64 animate-pulse rounded-xl bg-slate-50" />
         ) : porCluster.length === 0 ? (
           <p className="text-sm text-gray-400 py-16 text-center">Sem dados de cluster.</p>
         ) : (
           <ResponsiveContainer width="100%" height={260}>
             <PieChart>
-              <Pie
+              <Pie stroke="var(--cartao)"
                 data={porCluster} dataKey="valor" nameKey="nome" cx="50%" cy="50%" outerRadius={90} label labelLine={false}
                 onClick={(_, index) => { const f = porCluster[index]; if (f) abrirModalCluster(f.chave, f.nome); }}
                 style={{ cursor: "pointer" }}
@@ -125,27 +125,27 @@ export default function DistribuicaoCarteira() {
                 {porCluster.map((_, i) => <Cell key={i} fill={CORES_CLUSTER[i % CORES_CLUSTER.length]} />)}
               </Pie>
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" }} />
+              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--color-slate-200)", background: "var(--cartao)", color: "var(--color-gray-900)" }} />
             </PieChart>
           </ResponsiveContainer>
         )}
       </div>
 
       {/* Por operação (barras) */}
-      <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-5">
+      <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5">
         <p className="text-sm font-medium text-gray-700 mb-1">Carteira por serviço</p>
         <p className="text-xs text-gray-400 mb-4">Distribuição dos {total} clientes ativos por tipo de serviço · clique para ver a lista</p>
         {carregando ? (
-          <div className="h-64 animate-pulse rounded-xl bg-slate-50 dark:bg-slate-100" />
+          <div className="h-64 animate-pulse rounded-xl bg-slate-50" />
         ) : porOperacao.length === 0 ? (
           <p className="text-sm text-gray-400 py-16 text-center">Sem dados de serviço.</p>
         ) : (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={porOperacao} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="nome" tick={{ fontSize: 12, fill: "#475569" }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" vertical={false} />
+              <XAxis dataKey="nome" tick={{ fontSize: 12, fill: "var(--color-gray-500)" }} />
               <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} allowDecimals={false} />
-              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" }} cursor={{ fill: "#f1f5f9" }} />
+              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--color-slate-200)", background: "var(--cartao)", color: "var(--color-gray-900)" }} cursor={{ fill: "var(--color-slate-100)" }} />
               <Bar
                 dataKey="valor" name="Clientes" radius={[4, 4, 0, 0]}
                 onClick={(_, index) => { const f = porOperacao[index]; if (f) abrirModalOperacao(f.chave, f.nome); }}
@@ -161,7 +161,7 @@ export default function DistribuicaoCarteira() {
       {/* Modal com a lista de clientes do grupo clicado */}
       {modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setModal(null)}>
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+          <div className="bg-cartao rounded-2xl shadow-xl w-full max-w-md max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
               <div>
                 <h3 className="font-semibold text-gray-900">{modal.titulo}</h3>

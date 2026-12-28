@@ -47,7 +47,7 @@ export default function EscolherAreaPrimeiroAcesso() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl bg-cartao p-6 shadow-xl">
         <h2 className="text-lg font-semibold text-gray-900">Bem-vindo ao CRM Gaudium!</h2>
         <p className="mt-1 mb-4 text-sm text-gray-500">
           Para começar, diga em qual área você trabalha. Isso define o que você pode fazer no CRM.
@@ -58,7 +58,7 @@ export default function EscolherAreaPrimeiroAcesso() {
         <button
           onClick={salvar}
           disabled={salvando}
-          className="mt-5 w-full rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-60"
+          className="mt-5 w-full rounded-lg bg-marca px-4 py-2.5 text-sm font-semibold text-white hover:bg-marca-forte disabled:opacity-60"
         >
           {salvando ? "Salvando..." : "Confirmar"}
         </button>

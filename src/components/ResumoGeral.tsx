@@ -56,7 +56,7 @@ export default function ResumoGeral() {
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
       <Card titulo="Clientes ativos" valor={n.ativos} dica="na base toda" />
       <Card titulo="Contatos no mês" valor={n.contatosMes} dica="registrados por todas as áreas" />
-      <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm px-5 py-4">
+      <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm px-5 py-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">Health score médio</p>
         <div className="flex items-baseline gap-2 mt-1">
           <p className="text-3xl font-bold tabular-nums text-gray-900">
@@ -79,7 +79,7 @@ export default function ResumoGeral() {
 
 function Card({ titulo, valor, dica }: { titulo: string; valor: number | null; dica: string }) {
   return (
-    <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm px-5 py-4">
+    <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm px-5 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">{titulo}</p>
       <p className="text-3xl font-bold tabular-nums mt-1 text-gray-900">
         {valor === null ? "—" : valor.toLocaleString("pt-BR")}

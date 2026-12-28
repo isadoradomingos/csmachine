@@ -47,7 +47,7 @@ export default function CardBugsAbertos() {
   return (
     <button
       onClick={() => router.push("/bugs")}
-      className="text-left bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm px-5 py-4 hover:border-red-300 hover:shadow-md transition group"
+      className="text-left bg-cartao rounded-2xl border border-slate-200/80 shadow-sm px-5 py-4 hover:border-red-300 hover:shadow-md transition group"
     >
       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400 flex items-center justify-between gap-2">
         Clientes com bugs em aberto

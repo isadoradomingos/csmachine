@@ -6,10 +6,9 @@ import type { Client } from "@/lib/types";
 import { operacaoLabel } from "@/lib/labels";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
-import MenuLateral from "@/components/MenuLateral";
-import LogoInicio from "@/components/LogoInicio";
+import Pagina, { TituloPagina, Abas, BOTAO, BOTAO_SECUNDARIO } from "@/components/Pagina";
 import BugsCentral from "@/components/BugsCentral";
-import SeloBug, { IconeBug } from "@/components/SeloBug";
+import { IconeBug } from "@/components/SeloBug";
 import { useResumoBugs } from "@/lib/useResumoBugs";
 import { resumoDaCentral } from "@/lib/bugs";
 import { usePermissao } from "@/lib/usePermissao";
@@ -165,7 +164,7 @@ function RichTextEditor({ initialValue, onChange, placeholder }: { initialValue:
     }
   }
 
-  const btn = "px-2.5 py-1 text-xs rounded border border-gray-200 bg-white text-gray-600 hover:bg-gray-100 transition-colors";
+  const btn = "px-2.5 py-1 text-xs rounded border border-gray-200 bg-cartao text-gray-600 hover:bg-gray-100 transition-colors";
 
   return (
     <div>
@@ -186,6 +185,9 @@ function RichTextEditor({ initialValue, onChange, placeholder }: { initialValue:
     </div>
   );
 }
+
+// A data vem sem hora ("2026-12-10"); por new Date() ela viraria o dia anterior no horário do Brasil.
+const dataBr = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
 
 function ContactNote({ note }: { note: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -617,25 +619,8 @@ export default function ClientPage() {
     C: "C",
   };
 
-  const operacaoColor: Record<string, string> = {
-    Corridas: "bg-blue-100 text-blue-700",
-    Entregas: "bg-orange-100 text-orange-700",
-    Mototáxi: "bg-purple-100 text-purple-700",
-    Táxi: "bg-emerald-100 text-emerald-700",
-  };
-
-  const planoColor: Record<string, string> = {
-    Start: "bg-gray-100 text-gray-600",
-    Essencial: "bg-slate-100 text-slate-700",
-    Growth: "bg-blue-100 text-blue-700",
-    Super: "bg-cyan-100 text-cyan-700",
-    Top: "bg-amber-100 text-amber-700",
-    Ouro: "bg-yellow-100 text-yellow-700",
-    Master: "bg-purple-100 text-purple-700",
-  };
-
   if (loading) return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+    <div className="min-h-screen bg-fundo flex items-center justify-center">
       <p className="text-slate-400 text-sm">Carregando...</p>
     </div>
   );
@@ -646,56 +631,42 @@ export default function ClientPage() {
   const percepcaoAtual = contacts.find(c => c.percepcao) ?? null;
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
-      <header className="sticky top-0 z-40 bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <MenuLateral />
-          <LogoInicio />
-        </div>
-        <button onClick={() => router.back()} className="text-sm text-gray-500 hover:text-gray-700">← Voltar</button>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-6 py-8 space-y-6">
-
-        {/* Header do cliente */}
-        <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-3 flex-wrap">
-                <h2 className="text-2xl font-semibold text-gray-900">{client.marca}</h2>
-                {client.operacao && (
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${operacaoColor[client.operacao] ?? "bg-gray-100 text-gray-600"}`}>
-                    {operacaoLabel(client.operacao)}
-                  </span>
-                )}
-                {client.plano && (
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${planoColor[client.plano] ?? "bg-gray-100 text-gray-600"}`}>
-                    {client.plano.charAt(0).toUpperCase() + client.plano.slice(1)}
-                  </span>
-                )}
-                {client.carteira && (
+    <Pagina>
+        <TituloPagina
+          voltar={{ rotulo: "Voltar", onClick: () => router.back() }}
+          titulo={client.marca}
+          etiquetas={<>
+            <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+              client.status === "ativo" ? "bg-green-100 text-green-700" :
+              client.status === "churned" ? "bg-red-100 text-red-700" :
+              "bg-gray-100 text-gray-600"
+            }`}>
+              {client.status ? client.status.charAt(0).toUpperCase() + client.status.slice(1) : "Sem status"}
+            </span>
+            {client.carteira && (
                   <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                     client.carteira === "Carteirizado" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
                   }`}>
                     {client.carteira}
                   </span>
                 )}
-                {percepcaoAtual && (
-                  <EtiquetaPercepcao value={percepcaoAtual.percepcao as Percepcao} data={percepcaoAtual.date} />
-                )}
-                <SeloBug bandeira={client.bandeira} tamanho="md" />
-              </div>
-              <p className="text-sm text-gray-400 mt-1">Código da Central {client.bandeira}</p>
-            </div>
-            <span className={`text-xs px-3 py-1 rounded-full font-medium ${
-              client.status === "ativo" ? "bg-green-100 text-green-700" :
-              client.status === "churned" ? "bg-red-100 text-red-700" :
-              "bg-gray-100 text-gray-600"
-            }`}>
-              {client.status}
-            </span>
-          </div>
-        </div>
+            {percepcaoAtual && <EtiquetaPercepcao value={percepcaoAtual.percepcao as Percepcao} data={percepcaoAtual.date} />}
+          </>}
+          descricao={[
+            `Código da Central ${client.bandeira}`,
+            client.operacao ? operacaoLabel(client.operacao) : null,
+            client.plano ? `Plano ${client.plano.charAt(0).toUpperCase() + client.plano.slice(1)}` : null,
+          ].filter(Boolean).join(" · ")}
+          acoes={podeRegistrar && <>
+            <button onClick={() => setShowTentativaModal(true)} className={BOTAO_SECUNDARIO}>Registrar tentativa</button>
+            <button
+              onClick={() => { setEditingContact(null); setForm({ type: tipoPadrao, date: new Date().toISOString().split("T")[0], note: "", canal: "whatsapp", percepcao: null }); setShowModal(true); }}
+              className={BOTAO}
+            >
+              + Registrar contato
+            </button>
+          </>}
+        />
 
         {/* Aviso de bugs em aberto (Monday) */}
         {(() => {
@@ -722,7 +693,7 @@ export default function ClientPage() {
               </div>
               <button
                 onClick={() => { setActiveTab("bugs"); document.getElementById("abas-cliente")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-                className="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700"
+                className="px-4 py-2 rounded-lg text-sm font-medium bg-perigo text-white hover:bg-perigo-forte"
               >
                 Ver bugs
               </button>
@@ -730,8 +701,11 @@ export default function ClientPage() {
           );
         })()}
 
+        {/* Dados à direita, trabalho do dia a dia à esquerda (no celular, os dados vêm antes) */}
+        <div className="grid gap-6 items-start lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <aside className="space-y-6 lg:order-2">
         {/* Informações */}
-        <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
+        <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-medium text-gray-900">Informações</h3>
             {!editandoInfo ? (
@@ -739,13 +713,13 @@ export default function ClientPage() {
             ) : (
               <div className="flex items-center gap-2">
                 <button onClick={() => setEditandoInfo(false)} disabled={salvandoInfo} className="text-xs text-gray-500 hover:text-gray-700">Cancelar</button>
-                <button onClick={handleSaveInfo} disabled={salvandoInfo} className="text-xs bg-blue-600 text-white px-3 py-1 rounded-lg hover:bg-blue-700 disabled:opacity-50">{salvandoInfo ? "Salvando..." : "Salvar"}</button>
+                <button onClick={handleSaveInfo} disabled={salvandoInfo} className="text-xs bg-marca text-white px-3 py-1 rounded-lg hover:bg-marca-forte disabled:opacity-50">{salvandoInfo ? "Salvando..." : "Salvar"}</button>
               </div>
             )}
           </div>
 
           {!editandoInfo ? (
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-4">
               <div>
                 <dt className="text-xs text-gray-400 mb-1">CSM Responsável</dt>
                 <dd className="text-sm font-medium text-gray-900">{csm?.full_name ?? "—"}</dd>
@@ -786,12 +760,12 @@ export default function ClientPage() {
               <div>
                 <dt className="text-xs text-gray-400 mb-1">Último contato</dt>
                 <dd className="text-sm font-medium text-gray-900">
-                  {client.last_contact ? new Date(client.last_contact).toLocaleDateString("pt-BR") : "—"}
+                  {client.last_contact ? dataBr(client.last_contact) : "—"}
                 </dd>
               </div>
             </dl>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
               <div>
                 <label className="block text-xs text-gray-400 mb-1">CSM Responsável</label>
                 <select value={infoForm.csm_id} onChange={e => setInfoForm({ ...infoForm, csm_id: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -834,10 +808,10 @@ export default function ClientPage() {
 
         {/* Contato */}
         {(editandoInfo || client.representante_legal || client.telefone || client.email) && (
-          <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
+          <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
             <h3 className="font-medium text-gray-900 mb-4">Contato</h3>
             {!editandoInfo ? (
-              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
                 <div>
                   <dt className="text-xs text-gray-400 mb-1">Representante legal</dt>
                   <dd className="text-sm font-medium text-gray-900">{client.representante_legal ?? "—"}</dd>
@@ -860,7 +834,7 @@ export default function ClientPage() {
                 </div>
               </dl>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
                 <div>
                   <label className="block text-xs text-gray-400 mb-1">Representante legal</label>
                   <input value={infoForm.representante_legal} onChange={e => setInfoForm({ ...infoForm, representante_legal: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
@@ -877,27 +851,76 @@ export default function ClientPage() {
             )}
           </div>
         )}
-        <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div id="abas-cliente" className="flex border-b border-slate-200/60 overflow-x-auto scroll-mt-24">
-            <button onClick={() => setActiveTab("contatos")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "contatos" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
-              Registro de Contatos
-            </button>
-            <button onClick={() => setActiveTab("health")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "health" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
-              Health Score
-            </button>
-            <button onClick={() => setActiveTab("bugs")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "bugs" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
-              <span className="inline-flex items-center gap-1.5">
-                Controle de Bugs
-                {(resumoDaCentral(resumoBugs, client.bandeira)?.abertos ?? 0) > 0 && (
-                  <span className="text-[11px] leading-none px-1.5 py-0.5 rounded-full bg-red-600 text-white tabular-nums">
-                    {resumoDaCentral(resumoBugs, client.bandeira)!.abertos}
+        {/* Observações */}
+        <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-medium text-gray-900">Observações</h3>
+            {!editingObservacoes ? (
+              podeEditar && (
+                <button
+                  onClick={() => setEditingObservacoes(true)}
+                  className="text-xs text-blue-500 hover:text-blue-700"
+                >
+                  {observacoes ? "Editar" : "Adicionar"}
+                </button>
+              )
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => { setEditingObservacoes(false); setObservacoes(savedObservacoes); }}
+                  className="text-xs text-gray-500 hover:text-gray-700"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handleSaveObservacoes}
+                  disabled={savingObservacoes}
+                  className="text-xs bg-marca text-white px-3 py-1.5 rounded-lg hover:bg-marca-forte disabled:opacity-50"
+                >
+                  {savingObservacoes ? "Salvando..." : "Salvar"}
+                </button>
+              </div>
+            )}
+          </div>
+          {editingObservacoes ? (
+            <textarea
+              value={observacoes}
+              onChange={(e) => setObservacoes(e.target.value)}
+              placeholder="Adicione observações sobre este cliente..."
+              className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              rows={4}
+              autoFocus
+            />
+          ) : (
+            <p className="text-sm text-gray-700 whitespace-pre-wrap">
+              {observacoes || <span className="text-gray-400">Nenhuma observação registrada.</span>}
+            </p>
+          )}
+        </div>
+        </aside>
+
+        <div className="min-w-0 lg:order-1">
+        <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div id="abas-cliente" className="px-2 pt-1 scroll-mt-24">
+            <Abas
+              ativa={activeTab}
+              aoMudar={setActiveTab}
+              abas={[
+                { id: "contatos", rotulo: "Contatos" },
+                { id: "health", rotulo: "Health Score" },
+                { id: "bugs", rotulo: (
+                  <span className="inline-flex items-center gap-1.5">
+                    Bugs
+                    {(resumoDaCentral(resumoBugs, client.bandeira)?.abertos ?? 0) > 0 && (
+                      <span className="text-[11px] leading-none px-1.5 py-0.5 rounded-full bg-perigo text-white tabular-nums">
+                        {resumoDaCentral(resumoBugs, client.bandeira)!.abertos}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-            </button>
-            <button onClick={() => setActiveTab("historico")} className={`px-6 py-3 text-sm font-medium transition-colors ${activeTab === "historico" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-500 hover:text-gray-700"}`}>
-              Histórico de Registros
-            </button>
+                ) },
+                { id: "historico", rotulo: "Histórico" },
+              ]}
+            />
           </div>
 
           <div className="p-6">
@@ -905,29 +928,7 @@ export default function ClientPage() {
             {/* Registro de Contatos */}
             {activeTab === "contatos" && (
               <>
-                <div className="flex items-center justify-between mb-4">
-                  <p className="text-sm text-gray-500">{contacts.length} registros</p>
-                  {podeRegistrar && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setShowTentativaModal(true)}
-                      className="text-xs border border-gray-200 bg-white text-gray-700 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors inline-flex items-center gap-1.5"
-                    >
-                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" />
-                        <line x1="22" y1="2" x2="2" y2="22" />
-                      </svg>
-                      Registrar tentativa de contato
-                    </button>
-                    <button
-                      onClick={() => { setEditingContact(null); setForm({ type: tipoPadrao, date: new Date().toISOString().split("T")[0], note: "", canal: "whatsapp", percepcao: null }); setShowModal(true); }}
-                      className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors"
-                    >
-                      + Registrar contato
-                    </button>
-                  </div>
-                  )}
-                </div>
+                <p className="text-sm text-gray-500 mb-4">{contacts.length} {contacts.length === 1 ? "registro" : "registros"}</p>
                 {contacts.length === 0 ? (
                   <p className="text-sm text-gray-400">Nenhum contato registrado ainda.</p>
                 ) : (
@@ -939,14 +940,14 @@ export default function ClientPage() {
                         className={`rounded-xl border p-4 transition-colors duration-500 ${
                           destacado === c.id
                             ? "border-blue-400 bg-blue-50 ring-2 ring-blue-200"
-                            : "border-slate-200/70 bg-white"
+                            : "border-slate-200/70 bg-cartao"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span
                               className="text-xs px-2 py-0.5 rounded-full font-medium"
-                              style={{ backgroundColor: corTipoContato(c.type) + "22", color: corTipoContato(c.type) }}
+                              style={{ backgroundColor: corTipoContato(c.type) + "22", color: `color-mix(in srgb, ${corTipoContato(c.type)} 65%, var(--color-gray-900))` }}
                             >
                               {rotuloTipo(c.type)}
                             </span>
@@ -956,14 +957,14 @@ export default function ClientPage() {
                               </span>
                             )}
                             {c.canal && (
-                              <span className="text-xs text-gray-400 bg-white border border-gray-200 px-2 py-0.5 rounded-full">
+                              <span className="text-xs text-gray-400 bg-cartao border border-gray-200 px-2 py-0.5 rounded-full">
                                 {canalLabel[c.canal] ?? c.canal}
                               </span>
                             )}
                             {c.percepcao && <EtiquetaPercepcao value={c.percepcao as Percepcao} />}
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
-                            <span className="text-xs text-gray-400">{new Date(c.date).toLocaleDateString("pt-BR")}</span>
+                            <span className="text-xs text-gray-400">{dataBr(c.date)}</span>
                             {podeMexerNoContato(c) && (
                               <>
                                 <button onClick={() => openEdit(c)} className="text-xs text-blue-500 hover:text-blue-700">editar</button>
@@ -984,7 +985,7 @@ export default function ClientPage() {
             {activeTab === "health" && (
               <div className="space-y-6">
                 {healthCarregando ? (
-                  <div className="h-40 animate-pulse rounded-xl bg-slate-50 dark:bg-slate-100" />
+                  <div className="h-40 animate-pulse rounded-xl bg-slate-50" />
                 ) : !healthScore ? (
                   <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-8 text-center">
                     <p className="text-sm font-medium text-gray-500">Sem health score para este cliente</p>
@@ -999,7 +1000,7 @@ export default function ClientPage() {
                     {(() => {
                       const banda = healthScore.banda;
                       const cor = banda === "Verde" ? "#16a34a" : banda === "Amarelo" ? "#f59e0b" : banda === "Vermelho" ? "#dc2626" : "#94a3b8";
-                      const fundo = banda === "Verde" ? "#f0fdf4" : banda === "Amarelo" ? "#fffbeb" : banda === "Vermelho" ? "#fef2f2" : "#f8fafc";
+                      const fundo = cor + "14";
                       const rotuloBanda = banda === "Verde" ? "Saudável" : banda === "Amarelo" ? "Em risco" : banda === "Vermelho" ? "Crítico" : "Não avaliado";
                       return (
                         <div className="rounded-2xl border p-6" style={{ borderColor: cor + "55", background: fundo }}>
@@ -1046,7 +1047,7 @@ export default function ClientPage() {
                             const ehCliente = (central.codigo ?? "") === (client.bandeira ?? "");
                             const expandida = centralExpandida === central.codigo;
                             return (
-                              <div key={central.codigo ?? central.nome} className={`rounded-xl border ${ehCliente ? "border-blue-300 ring-1 ring-blue-200" : "border-slate-200/70"} bg-white overflow-hidden`}>
+                              <div key={central.codigo ?? central.nome} className={`rounded-xl border ${ehCliente ? "border-blue-300 ring-1 ring-blue-200" : "border-slate-200/70"} bg-cartao overflow-hidden`}>
                                 <button
                                   onClick={() => setCentralExpandida(expandida ? null : central.codigo)}
                                   className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 transition-colors text-left"
@@ -1119,7 +1120,7 @@ export default function ClientPage() {
                   <>
                     <ul className="space-y-3">
                       {audit.slice(0, auditLimit).map((log) => (
-                        <li key={log.id} className="rounded-xl border border-slate-200/70 bg-white p-4 text-sm">
+                        <li key={log.id} className="rounded-xl border border-slate-200/70 bg-cartao p-4 text-sm">
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-medium text-gray-800">
                               {log.profiles?.full_name} {log.action}
@@ -1154,60 +1155,13 @@ export default function ClientPage() {
 
           </div>
         </div>
-
-        {/* Observações */}
-        <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-medium text-gray-900">Observações</h3>
-            {!editingObservacoes ? (
-              podeEditar && (
-                <button
-                  onClick={() => setEditingObservacoes(true)}
-                  className="text-xs text-blue-500 hover:text-blue-700"
-                >
-                  {observacoes ? "Editar" : "Adicionar"}
-                </button>
-              )
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => { setEditingObservacoes(false); setObservacoes(savedObservacoes); }}
-                  className="text-xs text-gray-500 hover:text-gray-700"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleSaveObservacoes}
-                  disabled={savingObservacoes}
-                  className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {savingObservacoes ? "Salvando..." : "Salvar"}
-                </button>
-              </div>
-            )}
-          </div>
-          {editingObservacoes ? (
-            <textarea
-              value={observacoes}
-              onChange={(e) => setObservacoes(e.target.value)}
-              placeholder="Adicione observações sobre este cliente..."
-              className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-              rows={4}
-              autoFocus
-            />
-          ) : (
-            <p className="text-sm text-gray-700 whitespace-pre-wrap">
-              {observacoes || <span className="text-gray-400">Nenhuma observação registrada.</span>}
-            </p>
-          )}
         </div>
-
-      </main>
+        </div>
 
       {/* Modal tentativa de contato */}
       {showTentativaModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+          <div className="bg-cartao rounded-2xl shadow-xl w-full max-w-md p-6">
             <h3 className="font-semibold text-gray-900 mb-4">Registrar tentativa de contato</h3>
             <div className="space-y-4">
               <div>
@@ -1231,7 +1185,7 @@ export default function ClientPage() {
             </div>
             <div className="flex gap-3 mt-6">
               <button onClick={() => setShowTentativaModal(false)} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
-              <button onClick={handleSaveTentativa} disabled={savingTentativa} className="flex-1 rounded-lg bg-gray-800 text-white px-4 py-2 text-sm font-medium hover:bg-gray-900 disabled:opacity-50">
+              <button onClick={handleSaveTentativa} disabled={savingTentativa} className="flex-1 rounded-lg bg-marca text-white px-4 py-2 text-sm font-medium hover:bg-marca-forte disabled:opacity-50">
                 {savingTentativa ? "Salvando..." : "Registrar tentativa de contato"}
               </button>
             </div>
@@ -1242,7 +1196,7 @@ export default function ClientPage() {
       {/* Modal registrar/editar contato */}
       {showModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+          <div className="bg-cartao rounded-2xl shadow-xl w-full max-w-md p-6">
             <h3 className="font-semibold text-gray-900 mb-4">{editingContact ? "Editar contato" : "Registrar contato"}</h3>
             <div className="space-y-4">
               <div>
@@ -1280,13 +1234,13 @@ export default function ClientPage() {
             </div>
             <div className="flex gap-3 mt-6">
               <button onClick={() => { setShowModal(false); setEditingContact(null); }} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
-              <button onClick={handleSaveContact} disabled={saving || noteIsEmpty(form.note)} className="flex-1 rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+              <button onClick={handleSaveContact} disabled={saving || noteIsEmpty(form.note)} className="flex-1 rounded-lg bg-marca text-white px-4 py-2 text-sm font-medium hover:bg-marca-forte disabled:opacity-50">
                 {saving ? "Salvando..." : editingContact ? "Salvar alterações" : "Salvar"}
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </Pagina>
   );
 }

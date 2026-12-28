@@ -70,7 +70,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
               setTimeout(() => aoArrastar(t.id), 0);
             }}
             onDragEnd={() => { setPosicao(null); aoArrastar(null); }}
-            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 shadow-sm transition ${t.cor ? `border-l-4 hover:shadow-md ${CORES[t.cor].cartao}` : "border-slate-200 bg-white hover:border-blue-300"} ${editavel && !t.google_evento_id ? "cursor-grab active:cursor-grabbing" : ""} ${arrastando === t.id ? "opacity-40" : ""}`}
+            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 shadow-sm transition ${t.cor ? `border-l-4 hover:shadow-md ${CORES[t.cor].cartao}` : "border-slate-200 bg-cartao hover:border-blue-300"} ${editavel && !t.google_evento_id ? "cursor-grab active:cursor-grabbing" : ""} ${arrastando === t.id ? "opacity-40" : ""}`}
           >
             {(editavel || t.feito) && (
               <input

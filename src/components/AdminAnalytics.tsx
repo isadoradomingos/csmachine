@@ -26,7 +26,7 @@ export const TIPOS_CONHECIDOS: Record<string, { nome: string; cor: string }> = {
   scale: { nome: "Scale", cor: "#6366f1" },
   health_score: { nome: "Health Score", cor: "#10b981" },
   consultoria_apoio: { nome: "Consultoria/Apoio", cor: "#a855f7" },
-  tentativa: { nome: "Tentativa", cor: "#64748b" },
+  tentativa: { nome: "Tentativa", cor: "var(--color-gray-500)" },
   outros: { nome: "Outros", cor: "#94a3b8" },
   // fallback para dados antigos não migrados
   consultoria_produto: { nome: "Consultoria/Apoio", cor: "#a855f7" },
@@ -87,7 +87,7 @@ export function SeletorPeriodo({
     <div className="relative" ref={ref}>
       <button
         onClick={() => setAberto(a => !a)}
-        className="inline-flex items-center gap-2 rounded-lg bg-white dark:bg-slate-50 border border-slate-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-slate-100 transition-colors"
+        className="inline-flex items-center gap-2 rounded-lg bg-cartao border border-slate-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-slate-100 transition-colors"
       >
         <svg className="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -98,7 +98,7 @@ export function SeletorPeriodo({
         </svg>
       </button>
       {aberto && (
-        <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white border border-slate-200 shadow-lg z-30 overflow-hidden">
+        <div className="absolute right-0 mt-2 w-56 rounded-xl bg-cartao border border-slate-200 shadow-lg z-30 overflow-hidden">
           {PRESETS.map(pr => (
             <button
               key={pr.id}
@@ -123,7 +123,7 @@ export function SeletorPeriodo({
                   className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <button onClick={() => setAberto(false)} disabled={!custom.de || !custom.ate}
-                className="w-full rounded-lg bg-blue-600 text-white px-3 py-1.5 text-xs font-medium hover:bg-blue-700 disabled:opacity-50">
+                className="w-full rounded-lg bg-marca text-white px-3 py-1.5 text-xs font-medium hover:bg-marca-forte disabled:opacity-50">
                 Aplicar
               </button>
             </div>
@@ -146,7 +146,7 @@ export function SeletorCsm({
     <select
       value={csmFiltro}
       onChange={e => setCsmFiltro(e.target.value)}
-      className="rounded-lg border border-slate-200 bg-white dark:bg-slate-50 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+      className="rounded-lg border border-slate-200 bg-cartao px-3 py-2 text-sm font-medium text-gray-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
     >
       <option value="">Todos os CSMs</option>
       {opcoes.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
@@ -282,7 +282,7 @@ export default function AdminAnalytics() {
 
   return (
     <div className="space-y-4 mb-8">
-      <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-5">
+      <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5">
         <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
           <div>
             <p className="text-sm font-medium text-gray-700">Contatos registrados ao longo do tempo</p>
@@ -298,7 +298,7 @@ export default function AdminAnalytics() {
           <div className="flex flex-wrap items-center gap-2 mb-4">
             <button
               onClick={() => setTotalOculto(v => !v)}
-              className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors ${totalOculto ? "border-slate-200 text-gray-400 bg-white" : "border-transparent text-white"}`}
+              className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors ${totalOculto ? "border-slate-200 text-gray-400 bg-cartao" : "border-transparent text-white"}`}
               style={totalOculto ? {} : { backgroundColor: COR_TOTAL }}
             >
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: totalOculto ? "#cbd5e1" : "#fff" }} />
@@ -309,7 +309,7 @@ export default function AdminAnalytics() {
               const cor = corTipo(tipo, i);
               return (
                 <button key={tipo} onClick={() => toggleTipo(tipo)}
-                  className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors ${oculto ? "border-slate-200 text-gray-400 bg-white" : "border-transparent text-white"}`}
+                  className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors ${oculto ? "border-slate-200 text-gray-400 bg-cartao" : "border-transparent text-white"}`}
                   style={oculto ? {} : { backgroundColor: cor }}>
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: oculto ? "#cbd5e1" : "#fff" }} />
                   {nomeTipo(tipo)}
@@ -320,7 +320,7 @@ export default function AdminAnalytics() {
         )}
 
         {carregando ? (
-          <div className="h-64 animate-pulse rounded-xl bg-slate-50 dark:bg-slate-100" />
+          <div className="h-64 animate-pulse rounded-xl bg-slate-50" />
         ) : serie.length === 0 ? (
           <p className="text-sm text-gray-400 py-16 text-center">Nenhum dado no período selecionado.</p>
         ) : (
@@ -329,10 +329,10 @@ export default function AdminAnalytics() {
               <LineChart data={serie} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
                 onClick={(state) => { const label = (state as { activeLabel?: string })?.activeLabel; if (label && detalhesPorBucket[label]?.length) setBucketSelecionado(label); }}
                 style={{ cursor: "pointer" }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#94a3b8" }} interval="preserveStartEnd" />
                 <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} allowDecimals={false} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" }} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--color-slate-200)", background: "var(--cartao)", color: "var(--color-gray-900)" }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 {!totalOculto && (
                   <Line type="monotone" dataKey="total" name="Total" stroke={COR_TOTAL} strokeWidth={2.5} dot={false} activeDot={{ r: 5 }} />
@@ -351,7 +351,7 @@ export default function AdminAnalytics() {
 
       {bucketSelecionado && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setBucketSelecionado(null)}>
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-cartao rounded-2xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 py-4 border-b border-slate-200/60 flex items-center justify-between">
               <div>
                 <h3 className="font-semibold text-gray-900">Contatos de {bucketSelecionado}</h3>
@@ -369,7 +369,7 @@ export default function AdminAnalytics() {
                       <p className="text-xs text-gray-400">{d.csm}</p>
                     </div>
                     <span className="text-xs px-2 py-0.5 rounded-full font-medium shrink-0"
-                      style={{ backgroundColor: (TIPOS_CONHECIDOS[d.tipo]?.cor ?? "#64748b") + "22", color: TIPOS_CONHECIDOS[d.tipo]?.cor ?? "#475569" }}>
+                      style={{ backgroundColor: (TIPOS_CONHECIDOS[d.tipo]?.cor ?? "var(--color-gray-500)") + "22", color: TIPOS_CONHECIDOS[d.tipo]?.cor ?? "var(--color-gray-500)" }}>
                       {nomeTipo(d.tipo)}
                     </span>
                   </button>

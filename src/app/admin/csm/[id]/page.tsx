@@ -15,7 +15,7 @@ export default function CsmRedirect() {
   }, [router, id]);
 
   return (
-    <div className="min-h-screen bg-slate-800 flex items-center justify-center">
+    <div className="min-h-screen bg-fundo flex items-center justify-center">
       <p className="text-slate-400 text-sm">Abrindo carteira do CSM...</p>
     </div>
   );

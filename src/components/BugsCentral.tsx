@@ -36,7 +36,7 @@ export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
     return () => { ativo = false; };
   }, [bandeira]);
 
-  if (carregando) return <div className="h-40 animate-pulse rounded-xl bg-slate-50 dark:bg-slate-100" />;
+  if (carregando) return <div className="h-40 animate-pulse rounded-xl bg-slate-50" />;
   if (erro) return <p className="text-sm text-red-600">{erro}</p>;
 
   const codigo = (bandeira ?? "").trim();
@@ -79,17 +79,20 @@ export default function BugsCentral({ bandeira }: { bandeira: string | null }) {
       ) : (
         <Tabela
           titulo="Em aberto"
-          cabecalho={["Bug", "Impacto", "Status da correção", "Módulo", "Prazo", "Aberto há", "Tickets", "Outras centrais"]}
+          cabecalho={["Bug", "Impacto", "Status da correção", "Prazo", "Outras centrais"]}
           linhas={abertos.map(b => [
-            nomeBug(b),
+            <div key="b">
+              {nomeBug(b)}
+              <div className="text-xs text-gray-500 mt-1">{b.modulo ? `Módulo ${b.modulo} · ` : ""}Tickets: {tickets(b.item_id)}</div>
+            </div>,
             <Etiqueta key="i" classe={corImpacto(b.impacto)} texto={b.impacto ?? "—"} />,
             b.status_correcao ?? "—",
-            b.modulo ?? "—",
-            b.fora_do_prazo
-              ? <Etiqueta key="p" classe="bg-red-100 text-red-700" texto="Fora do prazo" />
-              : <Etiqueta key="p" classe="bg-slate-100 text-slate-600" texto="No prazo" />,
-            b.dias_em_aberto != null ? `${b.dias_em_aberto} dias` : "—",
-            tickets(b.item_id),
+            <div key="p">
+              {b.fora_do_prazo
+                ? <Etiqueta classe="bg-red-100 text-red-700" texto="Fora do prazo" />
+                : <Etiqueta classe="bg-slate-100 text-slate-600" texto="No prazo" />}
+              {b.dias_em_aberto != null && <p className="text-xs text-gray-500 mt-1 whitespace-nowrap">aberto há {b.dias_em_aberto} {b.dias_em_aberto === 1 ? "dia" : "dias"}</p>}
+            </div>,
             (centraisPorBug.get(b.item_id) ?? 1) > 1 ? String((centraisPorBug.get(b.item_id) ?? 1) - 1) : "só esta",
           ])}
         />

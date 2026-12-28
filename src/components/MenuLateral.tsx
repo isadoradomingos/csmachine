@@ -74,8 +74,6 @@ const ITENS = [
 const TEXTO = "whitespace-nowrap recolhido:lg:hidden";
 const LINHA = "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors text-left recolhido:lg:justify-center recolhido:lg:px-0";
 
-const rotuloCargo = (r: string) => (r === "admin" ? "Admin" : r === "csm" ? "Carteira" : r);
-
 // Estrutura de todas as páginas: barra lateral fixa + conteúdo.
 // No computador a barra fica aberta por padrão e pode ser recolhida (só ícones); a escolha fica salva no navegador.
 // No celular ela fica escondida e abre pelo botão ☰ do cabeçalho.
@@ -149,12 +147,12 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
 
       <aside
         aria-label="Menu"
-        className={`fixed inset-y-0 left-0 z-50 lg:z-30 w-72 max-w-[80vw] lg:w-64 recolhido:lg:w-16 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-[transform,width,visibility] duration-200 lg:visible lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 lg:z-30 w-72 max-w-[80vw] lg:w-64 recolhido:lg:w-16 bg-cartao border-r border-slate-200 flex flex-col overflow-hidden transition-[transform,width,visibility] duration-200 lg:visible lg:translate-x-0 ${
           aberto ? "visible translate-x-0 shadow-xl" : "invisible -translate-x-full"
         }`}
       >
         {/* Logo + botão de recolher */}
-        <div className="h-16 shrink-0 px-3 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 recolhido:lg:justify-center">
+        <div className="h-16 shrink-0 px-3 flex items-center justify-between gap-2 border-b border-slate-100 recolhido:lg:justify-center">
           <Link
             href="/dashboard"
             onClick={irInicio}
@@ -162,7 +160,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
             className={`flex items-center gap-2 px-1 rounded-lg hover:opacity-80 transition-opacity ${TEXTO}`}
           >
             <Image src="/gaudium-logo.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
-            <span className="text-base font-semibold text-gray-900 dark:text-white whitespace-nowrap">CRM Gaudium</span>
+            <span className="text-base font-semibold text-gray-900 whitespace-nowrap">CRM Gaudium</span>
           </Link>
           <button
             type="button"
@@ -170,7 +168,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
             aria-expanded={!recolhido}
             aria-label={recolhido ? "Abrir barra lateral" : "Recolher barra lateral"}
             title={recolhido ? "Abrir barra lateral" : "Recolher barra lateral"}
-            className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-gray-700 dark:hover:text-white transition-colors"
+            className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-slate-100 hover:text-gray-700 transition-colors"
           >
             <Icone>
               <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -200,7 +198,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
                 aria-current={ativo ? "page" : undefined}
                 aria-label={item.rotulo}
                 title={recolhido ? item.rotulo : undefined}
-                className={`${LINHA} ${ativo ? "bg-blue-50 text-blue-700 dark:bg-blue-600 dark:text-white font-medium" : "text-gray-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}
+                className={`${LINHA} ${ativo ? "bg-blue-50 text-blue-700 font-medium" : "text-gray-700 hover:bg-slate-100"}`}
               >
                 <Icone>{item.icone}</Icone>
                 <span className={TEXTO}>{item.rotulo}</span>
@@ -210,7 +208,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Rodapé: tema, usuário e sair */}
-        <div className="shrink-0 px-3 py-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
+        <div className="shrink-0 px-3 py-3 border-t border-slate-100 space-y-1">
           <button
             type="button"
             role="switch"
@@ -218,13 +216,13 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
             aria-label="Tema escuro"
             title={recolhido ? "Tema escuro" : undefined}
             onClick={alternarTema}
-            className={`${LINHA} text-gray-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800`}
+            className={`${LINHA} text-gray-700 hover:bg-slate-100`}
           >
             <Icone>
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
             </Icone>
             <span className={`flex-1 ${TEXTO}`}>Tema escuro</span>
-            <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${TEXTO} ${tema === "dark" ? "bg-blue-600" : "bg-slate-300"}`}>
+            <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${TEXTO} ${tema === "dark" ? "bg-marca" : "bg-slate-300"}`}>
               <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${tema === "dark" ? "translate-x-[22px]" : "translate-x-0.5"}`} />
             </span>
           </button>
@@ -234,16 +232,14 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
               {iniciais}
             </div>
             <div className={`min-w-0 ${TEXTO}`}>
-              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{nome || "Carregando..."}</p>
+              <p className="text-sm font-medium text-gray-900 truncate">{nome || "Carregando..."}</p>
               <div className="flex gap-1 mt-0.5 flex-wrap">
                 {area && (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200">{area}</span>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600">{area}</span>
                 )}
-                {roles.map(r => (
-                  <span key={r} className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${r === "admin" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
-                    {rotuloCargo(r)}
-                  </span>
-                ))}
+                {roles.includes("admin") && (
+                  <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-blue-100 text-blue-700">Admin</span>
+                )}
               </div>
             </div>
           </div>
@@ -253,7 +249,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
             onClick={sair}
             aria-label="Sair"
             title={recolhido ? "Sair" : undefined}
-            className={`${LINHA} text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-slate-800`}
+            className={`${LINHA} text-gray-700 hover:bg-slate-100`}
           >
             <Icone>
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />

@@ -12,7 +12,7 @@ export default function ImportarRedirect() {
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-slate-800 flex items-center justify-center">
+    <div className="min-h-screen bg-fundo flex items-center justify-center">
       <p className="text-slate-400 text-sm">Redirecionando para o Health Score...</p>
     </div>
   );

@@ -6,13 +6,78 @@
 /* Barra lateral recolhida: classe no <html>, ver MenuLateral.tsx */
 @custom-variant recolhido (&:where(.menu-recolhido, .menu-recolhido *));
 
-@layer base {
-  :root {
-    --font-montserrat: "Montserrat", sans-serif;
-  }
-
-  body {
-    font-family: var(--font-montserrat), sans-serif;
-  }
+/* PADRÃO VISUAL DO CRM
+   As cores trocam sozinhas entre claro e escuro: no código use só a classe do tema claro, sem "dark:".
+   - bg-fundo: fundo da página; bg-cartao: cartões, quadros e barra lateral
+   - bg-marca / hover:bg-marca-forte: botão principal, sempre com text-white; bg-perigo: excluir
+   - blue-*: azul da Gaudium (ciano da estrela, escurecido para dar leitura)
+   - verde, amarelo e vermelho só para situação: saudável, atenção, crítico */
+@theme inline {
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-fundo: var(--fundo);
+  --color-cartao: var(--cartao);
+  --color-marca: var(--marca);
+  --color-marca-forte: var(--marca-forte);
+  --color-perigo: #c62f33;
+  --color-perigo-forte: #a62428;
 }
 
+:root {
+  color-scheme: light;
+  --fundo: #f6f6f5;
+  --cartao: #ffffff;
+  --marca: #0a7a9b;
+  --marca-forte: #08627d;
+
+  --color-gray-50: #f7f7f7; --color-gray-100: #eff0f1; --color-gray-200: #e1e3e6; --color-gray-300: #b9bdc4;
+  --color-gray-400: #6d727b; --color-gray-500: #5b6068; --color-gray-600: #494d54; --color-gray-700: #383b41;
+  --color-gray-800: #26282c; --color-gray-900: #17181a;
+  --color-slate-50: #f8f8f8; --color-slate-100: #f0f1f2; --color-slate-200: #e2e4e7; --color-slate-300: #cbced3;
+  --color-slate-400: #6d727b; --color-slate-500: #5b6068; --color-slate-600: #494d54; --color-slate-700: #383b41;
+
+  --color-blue-50: #ebf7fb; --color-blue-100: #d3eef6; --color-blue-200: #a9dfee; --color-blue-300: #6fc8e0;
+  --color-blue-400: #35add0; --color-blue-500: #0f93b8; --color-blue-600: #0a7a9b; --color-blue-700: #08627d;
+  --color-blue-800: #0a4f65; --color-blue-900: #0d4153;
+}
+
+.dark {
+  color-scheme: dark;
+  --fundo: #131417;
+  --cartao: #1d1f23;
+
+  --color-gray-50: #24262b; --color-gray-100: #2b2d33; --color-gray-200: #363940; --color-gray-300: #5f646e;
+  --color-gray-400: #979ca6; --color-gray-500: #a5aab3; --color-gray-600: #b9bdc5; --color-gray-700: #cfd2d8;
+  --color-gray-800: #e2e4e8; --color-gray-900: #f3f4f6;
+  --color-slate-50: #232529; --color-slate-100: #2a2c31; --color-slate-200: #34373d; --color-slate-300: #474b53;
+  --color-slate-400: #979ca6; --color-slate-500: #a5aab3; --color-slate-600: #b9bdc5; --color-slate-700: #cfd2d8;
+
+  --color-blue-50: #13292f; --color-blue-100: #16363f; --color-blue-200: #1c4a57; --color-blue-300: #276a7d;
+  --color-blue-400: #2b8fae; --color-blue-500: #22a7cc; --color-blue-600: #52c5e4; --color-blue-700: #82d6ec;
+  --color-blue-800: #a9e3f3; --color-blue-900: #c9eef8;
+
+  --color-red-50: #2f1c1e; --color-red-100: #432326; --color-red-200: #5c2d31; --color-red-300: #84393e;
+  --color-red-400: #ec7579; --color-red-600: #f58a8d; --color-red-700: #f8a5a7; --color-red-800: #fbc2c3;
+  --color-green-50: #17281e; --color-green-100: #1b3827; --color-green-200: #235036; --color-green-300: #2f7049;
+  --color-green-600: #63cf8b; --color-green-700: #8adda8; --color-green-800: #b0eac4; --color-green-900: #cbf2d8;
+  --color-emerald-50: #15291f; --color-emerald-100: #1a382a; --color-emerald-200: #23503c; --color-emerald-600: #5bcfa0; --color-emerald-700: #86deba;
+  --color-amber-50: #2c2414; --color-amber-100: #3e3218; --color-amber-200: #57451e; --color-amber-300: #7c6124;
+  --color-amber-600: #f0b545; --color-amber-700: #f5c871; --color-amber-800: #f8d99b; --color-amber-900: #fbe7c0;
+  --color-yellow-50: #2b2712; --color-yellow-100: #3c3616; --color-yellow-200: #554c1c; --color-yellow-600: #e6cb3f; --color-yellow-700: #eedb77; --color-yellow-800: #f4e7a2;
+  --color-orange-50: #2f2116; --color-orange-100: #432d1b; --color-orange-200: #5e3d21; --color-orange-600: #f59c55; --color-orange-700: #f8b680;
+  --color-purple-50: #271f31; --color-purple-100: #362943; --color-purple-200: #4b385e; --color-purple-600: #c59af0; --color-purple-700: #d5b6f5;
+  --color-pink-50: #2f1c27; --color-pink-200: #5b2f48;
+}
+
+@layer base {
+  h1, h2 {
+    font-family: var(--font-raleway), sans-serif;
+    font-feature-settings: "lnum"; /* algarismos alinhados: os da Raleway são desiguais por padrão */
+    letter-spacing: -0.01em;
+  }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--marca); }
+  :where(a, button, [role="switch"], summary):focus-visible {
+    outline: 2px solid var(--color-blue-500);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) { cursor: pointer; }
+}

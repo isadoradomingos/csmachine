@@ -40,7 +40,7 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
     return () => window.removeEventListener("keydown", tecla);
   }, [aoFechar]);
 
-  const campo = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-gray-600";
+  const campo = "w-full rounded-lg border border-gray-200 bg-cartao px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-gray-600";
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4" onClick={() => { if (!mudou) aoFechar(); }}>
@@ -50,7 +50,7 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
         aria-labelledby="titulo-modal-tarefa"
         onClick={e => e.stopPropagation()}
         onSubmit={e => { e.preventDefault(); salvar(); }}
-        className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 space-y-4"
+        className="bg-cartao rounded-2xl shadow-xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 space-y-4"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="titulo-modal-tarefa" className="font-semibold text-gray-900">{nova ? "Nova tarefa" : `${daAgenda ? "Reunião" : "Tarefa"}${editavel ? "" : ` de ${dono}`}`}</h2>
@@ -91,7 +91,7 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
                   aria-label={c ? CORES[c].nome : "Sem cor"}
                   title={c ? CORES[c].nome : "Sem cor"}
                   aria-pressed={cor === c}
-                  className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold ${c ? `${CORES[c].bolinha} text-white` : "border border-slate-300 bg-white text-gray-500"} ${cor === c ? "ring-2 ring-offset-2 ring-blue-600" : ""}`}
+                  className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold ${c ? `${CORES[c].bolinha} text-white` : "border border-slate-300 bg-cartao text-gray-500"} ${cor === c ? "ring-2 ring-offset-2 ring-blue-600" : ""}`}
                 >
                   {cor === c ? "✓" : ""}
                 </button>
@@ -117,7 +117,7 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
                 {confirmar ? "Clique de novo para excluir" : "Excluir"}
               </button>
             )}
-            <button type="submit" disabled={salvando} className="rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-60">
+            <button type="submit" disabled={salvando} className="rounded-lg bg-marca text-white px-4 py-2 text-sm font-medium hover:bg-marca-forte disabled:opacity-60">
               {salvando ? "Salvando..." : nova ? "Adicionar" : "Salvar"}
             </button>
           </div>

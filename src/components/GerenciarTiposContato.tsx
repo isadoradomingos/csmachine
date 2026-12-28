@@ -78,7 +78,7 @@ export default function GerenciarTiposContato() {
   const qtdPorArea = (id: string) => tipos.filter(t => t.area_id === id && t.ativo).length;
 
   return (
-    <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+    <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b border-slate-200/60 flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h3 className="font-medium text-gray-900">Tipos de contato</h3>
@@ -139,7 +139,7 @@ export default function GerenciarTiposContato() {
           <button
             type="submit"
             disabled={salvando || !novo.trim()}
-            className="text-sm bg-blue-600 text-white px-4 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-50 shrink-0"
+            className="text-sm bg-marca text-white px-4 py-1.5 rounded-lg hover:bg-marca-forte disabled:opacity-50 shrink-0"
           >
             Adicionar
           </button>

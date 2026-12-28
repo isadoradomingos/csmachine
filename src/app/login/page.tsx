@@ -41,7 +41,6 @@ export default function LoginPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,300&display=swap');
 
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -49,7 +48,7 @@ export default function LoginPage() {
           min-height: 100vh;
           display: grid;
           grid-template-columns: 1fr 480px;
-          font-family: 'Montserrat', sans-serif;
+          font-family: var(--font-dm-sans), sans-serif;
         }
 
         /* ── LEFT PANEL ── */
@@ -130,6 +129,7 @@ export default function LoginPage() {
         }
 
         .lr-headline {
+          font-family: var(--font-raleway), sans-serif;
           font-size: 58px;
           font-weight: 900;
           line-height: 0.95;
@@ -246,7 +246,7 @@ export default function LoginPage() {
 
         .lr-form-sub {
           font-size: 14px;
-          color: #aaa;
+          color: #6d727b;
           font-weight: 400;
           margin-bottom: 40px;
         }
@@ -271,7 +271,7 @@ export default function LoginPage() {
           border: 1.5px solid #ebebeb;
           border-radius: 12px;
           font-size: 14px;
-          font-family: 'Montserrat', sans-serif;
+          font-family: var(--font-dm-sans), sans-serif;
           color: #111;
           background: #fafafa;
           transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
@@ -279,7 +279,7 @@ export default function LoginPage() {
           font-weight: 500;
         }
 
-        .lr-input::placeholder { color: #ccc; font-weight: 400; }
+        .lr-input::placeholder { color: #6d727b; font-weight: 400; }
 
         .lr-input:focus {
           border-color: #111;
@@ -311,7 +311,7 @@ export default function LoginPage() {
           border-radius: 12px;
           font-size: 14px;
           font-weight: 600;
-          font-family: 'Montserrat', sans-serif;
+          font-family: var(--font-dm-sans), sans-serif;
           cursor: pointer;
           transition: border-color 0.15s, background 0.15s;
         }
@@ -323,7 +323,7 @@ export default function LoginPage() {
           gap: 12px;
           margin: 20px 0;
           font-size: 11px;
-          color: #bbb;
+          color: #6d727b;
           text-transform: uppercase;
           letter-spacing: 1px;
           font-weight: 600;
@@ -339,7 +339,7 @@ export default function LoginPage() {
           border-radius: 12px;
           font-size: 14px;
           font-weight: 700;
-          font-family: 'Montserrat', sans-serif;
+          font-family: var(--font-dm-sans), sans-serif;
           letter-spacing: 0.5px;
           cursor: pointer;
           transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
@@ -364,7 +364,7 @@ export default function LoginPage() {
         .lr-footer {
           margin-top: 40px;
           font-size: 12px;
-          color: #ccc;
+          color: #6d727b;
           text-align: center;
         }
 

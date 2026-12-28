@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import SeletorArea, { type Area } from "@/components/SeletorArea";
 import AreasPermissoes from "@/components/AreasPermissoes";
 import GerenciarTiposContato from "@/components/GerenciarTiposContato";
+import { TituloPagina, Abas, BOTAO_SECUNDARIO } from "@/components/Pagina";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 
 type User = {
@@ -28,6 +29,7 @@ export default function PainelAdmin() {
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [aba, setAba] = useState<"usuarios" | "permissoes" | "tipos">("usuarios");
   const [showInvite, setShowInvite] = useState(false);
   const formVazio = { full_name: "", email: "", area_id: "", carteira: true, admin: false, monthly_goal: 49 };
   const [inviteForm, setInviteForm] = useState(formVazio);
@@ -210,31 +212,25 @@ export default function PainelAdmin() {
   return (
     <div>
         <div className="space-y-6">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">Painel de Gestão</h2>
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => router.push("/admin/importar")}
-                className="text-sm px-4 py-2.5 rounded-lg bg-green-600 text-white font-medium hover:bg-green-700 transition-colors"
-              >
-                ↑ Atualizar carteira de clientes
-              </button>
-              <button
-                onClick={() => router.push("/admin/health-score")}
-                className="text-sm px-4 py-2.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors"
-              >
-                ♥ Atualizar health score
-              </button>
-            </div>
-          </div>
-
-
+          <TituloPagina
+            titulo="Painel de Gestão"
+            descricao="Pessoas, permissões e importação de dados do CRM."
+            acoes={<>
+              <button onClick={() => router.push("/admin/importar")} className={BOTAO_SECUNDARIO}>Atualizar carteira de clientes</button>
+              <button onClick={() => router.push("/admin/health-score")} className={BOTAO_SECUNDARIO}>Atualizar health score</button>
+            </>}
+          />
+          <Abas
+            ativa={aba}
+            aoMudar={setAba}
+            abas={[{ id: "usuarios", rotulo: "Usuários" }, { id: "permissoes", rotulo: "Permissões por área" }, { id: "tipos", rotulo: "Tipos de contato" }]}
+          />
 
             {/* Gestão de usuários */}
-            <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200/60 flex items-center justify-between">
+            {aba === "usuarios" && <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200/60 flex flex-wrap items-center justify-between gap-3">
                 <h3 className="font-medium text-gray-900">Usuários</h3>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                 {areas.length > 0 && (
                   <select
                     value={filtroArea}
@@ -248,7 +244,7 @@ export default function PainelAdmin() {
                 )}
                 <button
                   onClick={() => { setShowInvite(true); setInviteStatus("idle"); setInviteError(""); }}
-                  className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                  className="text-sm bg-marca text-white px-4 py-2 rounded-lg hover:bg-marca-forte transition-colors"
                 >
                   + Adicionar usuário
                 </button>
@@ -261,11 +257,11 @@ export default function PainelAdmin() {
                 {usuariosFiltrados.map((u) => (
                   <li
                     key={u.id}
-                    className={`px-6 py-4 flex items-center justify-between transition-colors ${u.ativo === false ? "bg-slate-50 dark:bg-slate-100 opacity-60" : "hover:bg-slate-100"}`}
+                    className={`px-6 py-4 flex flex-wrap items-center justify-between gap-3 transition-colors ${u.ativo === false ? "bg-slate-50 opacity-60" : "hover:bg-slate-100"}`}
                   >
                     <div
                       onClick={() => { if (u.roles.includes("csm")) window.location.assign(`/dashboard?csm=${u.id}`); }}
-                      className={`flex items-center gap-3 flex-1 min-w-0 ${u.roles.includes("csm") ? "cursor-pointer" : ""}`}
+                      className={`flex items-center gap-3 grow basis-52 min-w-0 ${u.roles.includes("csm") ? "cursor-pointer" : ""}`}
                     >
                       <div className={`h-9 w-9 rounded-full flex items-center justify-center text-sm font-semibold shrink-0 ${u.ativo === false ? "bg-gray-200 text-gray-500" : "bg-blue-100 text-blue-700"}`}>
                         {u.full_name?.split(" ").map((n: string) => n[0]).slice(0, 2).join("")}
@@ -288,14 +284,14 @@ export default function PainelAdmin() {
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={(e) => { e.stopPropagation(); abrirEdicao(u); }}
-                        className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-gray-500 hover:bg-slate-100 hover:text-gray-700 bg-white transition-colors"
+                        className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-gray-500 hover:bg-slate-100 hover:text-gray-700 bg-cartao transition-colors"
                       >
                         Editar
                       </button>
                       {u.roles.includes("csm") && (
                         <button
                           onClick={() => window.location.assign(`/dashboard?csm=${u.id}`)}
-                          className="text-xs text-gray-400 hover:text-gray-600"
+                          className="text-xs font-medium text-blue-600 hover:underline"
                           title="Ver carteira"
                         >
                           Ver carteira →
@@ -305,25 +301,25 @@ export default function PainelAdmin() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </div>}
 
             {/* Permissões por área */}
-            <AreasPermissoes />
+            {aba === "permissoes" && <AreasPermissoes />}
 
             {/* Tipos de contato por área */}
-            <GerenciarTiposContato />
+            {aba === "tipos" && <GerenciarTiposContato />}
         </div>
 
       {/* Modal convidar */}
       {showInvite && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+          <div className="bg-cartao rounded-2xl shadow-xl w-full max-w-md p-6">
             <h3 className="font-semibold text-gray-900 mb-4">Adicionar usuário</h3>
             {inviteStatus === "success" ? (
               <div className="text-center py-4 space-y-4">
                 <p className="text-green-600 font-medium">✓ Usuário criado!</p>
                 <p className="text-sm text-gray-500">A pessoa já pode entrar em crmgaudium.vercel.app com Entrar com Google, usando este e-mail.</p>
-                <button onClick={() => { setShowInvite(false); setInviteStatus("idle"); }} className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Fechar</button>
+                <button onClick={() => { setShowInvite(false); setInviteStatus("idle"); }} className="text-sm bg-marca text-white px-4 py-2 rounded-lg hover:bg-marca-forte">Fechar</button>
               </div>
             ) : (
               <form onSubmit={handleInvite} className="space-y-4">
@@ -369,7 +365,7 @@ export default function PainelAdmin() {
                 )}
                 <div className="flex gap-3 pt-2">
                   <button type="button" onClick={() => setShowInvite(false)} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
-                  <button type="submit" disabled={inviting} className="flex-1 rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+                  <button type="submit" disabled={inviting} className="flex-1 rounded-lg bg-marca text-white px-4 py-2 text-sm font-medium hover:bg-marca-forte disabled:opacity-50">
                     {inviting ? "Criando..." : "Criar usuário"}
                   </button>
                 </div>
@@ -382,7 +378,7 @@ export default function PainelAdmin() {
       {/* Modal editar usuário */}
       {editUser && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+          <div className="bg-cartao rounded-2xl shadow-xl w-full max-w-md p-6">
             <h3 className="font-semibold text-gray-900 mb-4">Editar usuário</h3>
             <form onSubmit={handleSaveEdit} className="space-y-4">
               <div>
@@ -421,7 +417,7 @@ export default function PainelAdmin() {
               )}
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setEditUser(null)} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
-                <button type="submit" disabled={savingEdit} className="flex-1 rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+                <button type="submit" disabled={savingEdit} className="flex-1 rounded-lg bg-marca text-white px-4 py-2 text-sm font-medium hover:bg-marca-forte disabled:opacity-50">
                   {savingEdit ? "Salvando..." : "Salvar"}
                 </button>
               </div>
@@ -435,7 +431,7 @@ export default function PainelAdmin() {
                     Reativar usuário
                   </button>
                 )}
-                <button type="button" onClick={handleDeleteUser} disabled={savingEdit} className="w-full rounded-lg bg-red-600 text-white px-4 py-2 text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors">
+                <button type="button" onClick={handleDeleteUser} disabled={savingEdit} className="w-full rounded-lg bg-perigo text-white px-4 py-2 text-sm font-medium hover:bg-perigo-forte disabled:opacity-50 transition-colors">
                   Excluir usuário permanentemente
                 </button>
               </div>

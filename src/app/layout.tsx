@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Montserrat } from "next/font/google";
+import { DM_Sans, Raleway } from "next/font/google";
 import "./globals.css";
 import ThemeProvider from "@/components/ThemeProvider";
 import { EstruturaMenu } from "@/components/MenuLateral";
 
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  variable: "--font-montserrat",
-});
+// As mesmas fontes do site da Gaudium: Raleway nos títulos, DM Sans no resto.
+const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
+const raleway = Raleway({ subsets: ["latin"], variable: "--font-raleway" });
 
 export const metadata: Metadata = {
   title: "CRM Gaudium",
@@ -33,7 +32,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${montserrat.variable} font-sans antialiased`}>
+      <body className={`${dmSans.variable} ${raleway.variable} font-sans antialiased`}>
         <ThemeProvider>
           <EstruturaMenu>{children}</EstruturaMenu>
         </ThemeProvider>

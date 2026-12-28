@@ -54,7 +54,7 @@ export default function AreasPermissoes() {
   });
 
   return (
-    <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+    <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b border-slate-200/60">
         <h3 className="font-medium text-gray-900">Permissões por área</h3>
         <p className="text-xs text-gray-500 mt-1">

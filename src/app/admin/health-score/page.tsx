@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import { useRouter } from "next/navigation";
+import Pagina, { TituloPagina } from "@/components/Pagina";
 import ImportarHealthScore from "@/components/ImportarHealthScore";
 
 type ResumoBanda = { Verde: number; Amarelo: number; Vermelho: number; "N/A": number };
@@ -15,7 +15,6 @@ const CORES_BANDA: Record<string, string> = {
 };
 
 export default function HealthScorePage() {
-  const router = useRouter();
   const [resumoRede, setResumoRede] = useState<ResumoBanda | null>(null);
   const [ultimaImportacao, setUltimaImportacao] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -63,15 +62,11 @@ export default function HealthScorePage() {
   const totalRedes = resumoRede ? resumoRede.Verde + resumoRede.Amarelo + resumoRede.Vermelho + resumoRede["N/A"] : 0;
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-800">
-      <header className="bg-white dark:bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-        <h1 className="font-semibold text-gray-900">Health Score</h1>
-        <button onClick={() => router.push("/admin")} className="text-sm text-gray-500 hover:text-gray-700">← Voltar ao admin</button>
-      </header>
+    <Pagina>
+        <TituloPagina voltar={{ rotulo: "Admin", href: "/admin" }} titulo="Health Score" descricao="Importe a planilha do mês e confira como as marcas ficaram distribuídas." />
 
-      <main className="max-w-4xl mx-auto px-6 py-8 space-y-6">
         {/* Importar planilha */}
-        <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
+        <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
           <p className="text-sm font-semibold text-gray-700 mb-1">Importar planilha do Health Score</p>
           <p className="text-xs text-gray-400 mb-4">
             Suba a planilha (.xlsx ou .csv) com as abas de Rede e Central. O Health Score já vem calculado —
@@ -82,9 +77,9 @@ export default function HealthScorePage() {
 
         {/* Resumo por banda (redes) */}
         {carregando ? (
-          <div className="h-32 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-700/40" />
+          <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
         ) : resumoRede ? (
-          <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-6">
+          <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
             <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
               <p className="text-sm font-medium text-gray-700">Distribuição das marcas por banda</p>
               {ultimaImportacao && (
@@ -107,11 +102,10 @@ export default function HealthScorePage() {
             </div>
           </div>
         ) : (
-          <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-8 text-center">
+          <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-8 text-center">
             <p className="text-sm text-gray-500">Nenhum dado importado ainda. Suba a planilha acima para começar.</p>
           </div>
         )}
-      </main>
-    </div>
+      </Pagina>
   );
 }

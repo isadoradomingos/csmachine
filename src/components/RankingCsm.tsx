@@ -115,7 +115,7 @@ export default function RankingCsm() {
   const alturaPorCsm = Math.max(48, barrasPorCsm * 16);
 
   return (
-    <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-5">
+    <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5">
       <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
         <div>
           <p className="text-sm font-medium text-gray-700 mb-1">Número de contatos registrados por CSM</p>
@@ -124,24 +124,24 @@ export default function RankingCsm() {
         <SeletorPeriodo preset={preset} setPreset={setPreset} custom={custom} setCustom={setCustom} />
       </div>
       {carregando ? (
-        <div className="h-64 animate-pulse rounded-xl bg-slate-50 dark:bg-slate-100" />
+        <div className="h-64 animate-pulse rounded-xl bg-slate-50" />
       ) : dados.length === 0 ? (
         <p className="text-sm text-gray-400 py-16 text-center">Nenhum contato registrado no período.</p>
       ) : (
         <ResponsiveContainer width="100%" height={Math.max(220, dados.length * alturaPorCsm)}>
           <BarChart data={dados} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 4 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" horizontal={false} />
             <XAxis type="number" tick={{ fontSize: 11, fill: "#94a3b8" }} allowDecimals={false} />
             <YAxis
               type="category"
               dataKey="id"
-              tick={{ fontSize: 12, fill: "#475569" }}
+              tick={{ fontSize: 12, fill: "var(--color-gray-500)" }}
               width={80}
               tickFormatter={(id: string) => dados.find(d => d.id === id)?.nome ?? ""}
             />
             <Tooltip
-              contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" }}
-              cursor={{ fill: "#f1f5f9" }}
+              contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--color-slate-200)", background: "var(--cartao)", color: "var(--color-gray-900)" }}
+              cursor={{ fill: "var(--color-slate-100)" }}
               labelFormatter={(_l, payload) => {
                 const item = payload && payload[0] ? (payload[0].payload as CsmBarra) : null;
                 return item ? item.nomeCompleto : "";

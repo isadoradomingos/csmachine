@@ -43,7 +43,7 @@ export default function BotaoCheckout({ dia, tarefas }: { dia: string; tarefas: 
       type="button"
       onClick={copiar}
       title="Copia as tarefas concluídas e as reuniões do dia (ou tudo, se nenhuma tarefa estiver marcada)"
-      className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-medium text-gray-600 hover:border-blue-300 hover:text-blue-600 transition-colors"
+      className="mt-3 w-full rounded-lg border border-slate-200 bg-cartao px-2 py-2 text-xs font-medium text-gray-600 hover:border-blue-300 hover:text-blue-600 transition-colors"
     >
       <span aria-live="polite">{aviso || "Copiar para checkout"}</span>
     </button>

@@ -79,7 +79,7 @@ export default function ListaBugs({ bugs, info, linkBase, abrirCentral, agrupar 
     <div className="max-h-[560px] overflow-y-auto space-y-4">
       {agruparPorSquad(bugs).map(g => (
         <div key={g.squad}>
-          <p className="sticky top-0 bg-white dark:bg-slate-50 py-1 text-xs font-semibold text-gray-700">
+          <p className="sticky top-0 bg-cartao py-1 text-xs font-semibold text-gray-700">
             {g.squad} <span className="font-normal text-gray-400">· {g.bugs.length} bug{g.bugs.length > 1 ? "s" : ""}</span>
           </p>
           <ul className="divide-y divide-slate-100">{g.bugs.map(item)}</ul>

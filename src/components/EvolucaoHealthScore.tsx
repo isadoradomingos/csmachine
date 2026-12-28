@@ -38,8 +38,8 @@ function TooltipCustom({ active, payload, label }: { active?: boolean; payload?:
   const ordem = [mediaGeral, mediaCategoria, verde, amarelo, vermelho].filter(Boolean) as TooltipItem[];
 
   return (
-    <div style={{ background: "white", border: "1px solid #e2e8f0", borderRadius: 8, padding: "8px 12px", fontSize: 12 }}>
-      <p style={{ fontWeight: 600, marginBottom: 4, color: "#1e293b" }}>{label}</p>
+    <div style={{ border: "1px solid var(--color-slate-200)", background: "var(--cartao)", color: "var(--color-gray-900)", borderRadius: 8, padding: "8px 12px", fontSize: 12 }}>
+      <p style={{ fontWeight: 600, marginBottom: 4, color: "var(--color-gray-800)" }}>{label}</p>
       {ordem.map((item, i) => (
         <p key={i} style={{ color: item.color, margin: "2px 0" }}>
           {item.name} : {item.value}
@@ -133,13 +133,13 @@ export default function EvolucaoHealthScore() {
   }, [filtroCsm, filtroOperacao, porCsm, porOperacao, totalGeral, notaGeralPorData, temFiltro, rotuloCategoria]);
 
   if (carregando) {
-    return <div className="h-64 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-700/40" />;
+    return <div className="h-64 animate-pulse rounded-2xl bg-slate-200" />;
   }
 
-  const selectCls = "rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500";
+  const selectCls = "rounded-lg border border-slate-200 bg-cartao px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
   return (
-    <div className="bg-white dark:bg-slate-50 rounded-2xl border border-slate-200/80 shadow-sm p-5">
+    <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5">
       <div className="flex items-start justify-between gap-4 flex-wrap mb-1">
         <div>
           <p className="text-sm font-medium text-gray-700">Evolução do Health Score</p>
@@ -184,8 +184,8 @@ export default function EvolucaoHealthScore() {
         ) : (
           <ResponsiveContainer width="100%" height={300}>
             <ComposedChart data={grafico} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="rotulo" tick={{ fontSize: 12, fill: "#475569" }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" vertical={false} />
+              <XAxis dataKey="rotulo" tick={{ fontSize: 12, fill: "var(--color-gray-500)" }} />
               <YAxis yAxisId="qtd" tick={{ fontSize: 11, fill: "#94a3b8" }} allowDecimals={false} />
               <YAxis yAxisId="nota" orientation="right" domain={[0, 100]} tick={{ fontSize: 11, fill: "#94a3b8" }} />
               <Tooltip content={<TooltipCustom />} />
