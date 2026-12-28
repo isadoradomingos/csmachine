@@ -23,6 +23,9 @@ Todo acesso à API passa por `src/lib/monday/client.ts`, que recusa qualquer
 5. Filiais são somadas na matriz pela tabela `hs_scores` (rede → `codigo_matriz`).
 6. As páginas leem só do Supabase (`monday_*`), nunca do Monday.
 
+Não contam como em aberto: "Em produção", "Corrigido sem deploy" (correção no backend,
+que já vale sem deploy), "Arquivado" e "Não é bug".
+
 Cada execução fica registrada em `monday_sync_runs` (horário, chamadas à API, erro).
 
 ## Configuração (uma vez)

@@ -32,7 +32,8 @@ const COL_TICKETS = {
 } as const;
 
 // Status em que o bug já não está em aberto para a central.
-const STATUS_FECHADOS = new Set(["Em produção", "Arquivado", "Não é bug"]);
+// "Corrigido sem deploy" = corrigido no backend, já vale sem publicar nada.
+const STATUS_FECHADOS = new Set(["Em produção", "Corrigido sem deploy", "Arquivado", "Não é bug"]);
 
 const POR_PAGINA = 500;
 
