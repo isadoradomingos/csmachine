@@ -36,6 +36,17 @@ const ITENS = [
     ),
   },
   {
+    href: "/planejamento",
+    rotulo: "Planejamento semanal",
+    soAdmin: false,
+    icone: (
+      <>
+        <rect x="3" y="4" width="18" height="17" rx="2" />
+        <path d="M3 9h18M8 2v4M16 2v4M9 13v4M15 13v2" />
+      </>
+    ),
+  },
+  {
     href: "/bugs",
     rotulo: "Bugs nas centrais",
     soAdmin: false,
