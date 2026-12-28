@@ -245,7 +245,7 @@ export default function PlanejamentoPage() {
 
   return (
     <Pagina larga>
-        <TituloPagina titulo="Planejamento semanal" descricao="Organize as tarefas da sua semana por dia. Todo mundo vê o planejamento de todos; cada um altera só o seu." />
+        <TituloPagina titulo="Planejamento semanal" descricao="Organize as tarefas da sua semana por dia." />
 
         <div className="flex flex-wrap items-center gap-3">
           <Segmentos rotulo="Visão" valor={visao} aoMudar={setVisao} opcoes={[{ valor: "minha", texto: "Minha semana" }, { valor: "equipe", texto: "Equipe toda" }]} />
