@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/adminApi";
 import { somarDias } from "@/lib/semana";
 import { acharDailies } from "./dailies";
 import { lerEventos, ReconectarAgenda, type EventoGoogle } from "./google";
+import { ehPausa } from "./pausas";
 
 // Confirmado = a pessoa aceitou o convite, ou o evento é dela.
 function confirmado(e: EventoGoogle): boolean {
@@ -76,7 +77,7 @@ export async function sincronizarAgenda(userId: string, segunda: string, semanas
 
   const dailies = acharDailies(eventos);
   const novos = new Map(
-    eventos.filter(confirmado).flatMap(e => paraItens(e, dailies.has(e.id), userId, segunda, ate)).map(n => [n.item.google_evento_id, n] as const)
+    eventos.filter(e => confirmado(e) && !ehPausa(e.summary)).flatMap(e => paraItens(e, dailies.has(e.id), userId, segunda, ate)).map(n => [n.item.google_evento_id, n] as const)
   );
 
   const gravados = novos.size
@@ -97,7 +98,7 @@ export async function sincronizarAgenda(userId: string, segunda: string, semanas
     .map(p => p.item_id).filter(id => abertos.has(id));
   if (antigos.length) conferir(await supabaseAdmin.from("planejamento_privado").delete().in("item_id", antigos));
 
-  // Canceladas, recusadas ou movidas para fora do período saem do planejamento.
+  // Canceladas, recusadas, pausas (almoço, intervalo) ou movidas para fora do período saem do planejamento.
   const existentes = conferir(await supabaseAdmin.from("planejamento_itens").select("id, google_evento_id")
     .eq("user_id", userId).not("google_evento_id", "is", null).gte("data", segunda).lt("data", ate)) ?? [];
   const sobrando = existentes.filter(x => !novos.has(x.google_evento_id)).map(x => x.id);

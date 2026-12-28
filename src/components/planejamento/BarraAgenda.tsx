@@ -4,7 +4,7 @@ import { useState } from "react";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 import type { Conexao } from "./tipos";
 
-// Conectar/desconectar o Google Agenda e escolher se os eventos de todo dia (daily, almoço) aparecem.
+// Conectar/desconectar o Google Agenda e escolher se os eventos de todo dia (como a daily) aparecem.
 export default function BarraAgenda({ conexao, aoMudarDailies, aoDesconectar }: {
   conexao: Conexao | null;
   aoMudarDailies: (mostrar: boolean) => void;
@@ -55,7 +55,7 @@ export default function BarraAgenda({ conexao, aoMudarDailies, aoDesconectar }: 
             role="switch"
             aria-checked={conexao.mostrar_recorrentes}
             onClick={() => aoMudarDailies(!conexao.mostrar_recorrentes)}
-            title="Por exemplo: daily e almoço. Os eventos semanais aparecem sempre."
+            title="Por exemplo: a daily. Os eventos semanais aparecem sempre; almoço e intervalo nunca entram."
             className="flex items-center gap-2 text-left hover:text-gray-700"
           >
             <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${conexao.mostrar_recorrentes ? "bg-marca" : "bg-slate-300"}`}>

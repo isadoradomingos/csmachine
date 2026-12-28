@@ -5,7 +5,7 @@ const DIAS_NA_SEMANA = 3; // a série que acontece em 3 dias ou mais da semana c
 const dia = (e: EventoGoogle) => (e.start?.dateTime ?? e.start?.date ?? "").slice(0, 10);
 const semana = (d: string) => Math.floor((Date.parse(d) / 86_400_000 + 3) / 7); // começa na segunda
 
-// Ids dos eventos de todo dia (daily, almoço...): os que se repetem e têm "daily" no título
+// Ids dos eventos de todo dia (como a daily): os que se repetem e têm "daily" no título
 // ou acontecem quase todo dia. Semanais e mensais não entram.
 export function acharDailies(eventos: EventoGoogle[]): Set<string> {
   const dias = new Map<string, Set<string>>();
