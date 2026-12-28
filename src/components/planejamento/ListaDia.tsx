@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { porOrdem, type Tarefa } from "./tipos";
+import { CORES, porOrdem, type Tarefa } from "./tipos";
 
 // Tarefas de uma pessoa em um dia. Se for editável, aceita arrastar e soltar
 // (entre dias ou para mudar a posição) e marcar como concluída.
@@ -68,7 +68,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
               setTimeout(() => aoArrastar(t.id), 0);
             }}
             onDragEnd={() => { setPosicao(null); aoArrastar(null); }}
-            className={`flex items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 shadow-sm hover:border-blue-300 transition-colors ${editavel ? "cursor-grab active:cursor-grabbing" : ""} ${arrastando === t.id ? "opacity-40" : ""}`}
+            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 shadow-sm transition ${t.cor ? `border-l-4 hover:shadow-md ${CORES[t.cor].cartao}` : "border-slate-200 bg-white hover:border-blue-300"} ${editavel ? "cursor-grab active:cursor-grabbing" : ""} ${arrastando === t.id ? "opacity-40" : ""}`}
           >
             {(editavel || t.feito) && (
               <input
@@ -81,8 +81,8 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
               />
             )}
             <button type="button" onClick={() => aoAbrir(t)} className="min-w-0 flex-1 text-left cursor-pointer">
-              <span className={`block text-sm break-words ${t.feito ? "line-through text-gray-400" : "text-gray-800"}`}>{t.titulo}</span>
-              {t.descricao && <span className="block text-xs text-gray-400 mt-0.5 line-clamp-2 break-words">{t.descricao}</span>}
+              <span className={`block text-sm break-words ${t.feito ? "line-through text-gray-500" : "text-gray-800"}`}>{t.titulo}</span>
+              {t.descricao && <span className="block text-xs text-gray-500 mt-0.5 line-clamp-2 break-words">{t.descricao}</span>}
             </button>
           </div>
         </div>

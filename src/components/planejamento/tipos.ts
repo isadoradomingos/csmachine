@@ -1,3 +1,16 @@
+// Os mesmos nomes estão na regra da coluna "cor" em db/planejamento.sql.
+export const CORES = {
+  azul: { nome: "Azul", bolinha: "bg-blue-500", cartao: "border-blue-200 border-l-blue-500 bg-blue-50" },
+  verde: { nome: "Verde", bolinha: "bg-green-500", cartao: "border-green-200 border-l-green-500 bg-green-50" },
+  amarelo: { nome: "Amarelo", bolinha: "bg-yellow-400", cartao: "border-yellow-200 border-l-yellow-400 bg-yellow-50" },
+  laranja: { nome: "Laranja", bolinha: "bg-orange-500", cartao: "border-orange-200 border-l-orange-500 bg-orange-50" },
+  vermelho: { nome: "Vermelho", bolinha: "bg-red-500", cartao: "border-red-200 border-l-red-500 bg-red-50" },
+  rosa: { nome: "Rosa", bolinha: "bg-pink-500", cartao: "border-pink-200 border-l-pink-500 bg-pink-50" },
+  roxo: { nome: "Roxo", bolinha: "bg-purple-500", cartao: "border-purple-200 border-l-purple-500 bg-purple-50" },
+} as const;
+
+export type Cor = keyof typeof CORES;
+
 export type Tarefa = {
   id: string;
   user_id: string;
@@ -6,8 +19,12 @@ export type Tarefa = {
   descricao: string | null;
   feito: boolean;
   ordem: number;
+  cor: Cor | null;
   created_at: string;
 };
+
+// O que a pessoa preenche no quadro da tarefa.
+export type CamposTarefa = Pick<Tarefa, "titulo" | "data" | "descricao" | "feito" | "cor">;
 
 export type Pessoa = { id: string; full_name: string; area_id: string | null };
 

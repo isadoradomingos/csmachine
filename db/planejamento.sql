@@ -37,3 +37,7 @@ create policy "planejamento_update" on planejamento_itens
 drop policy if exists "planejamento_delete" on planejamento_itens;
 create policy "planejamento_delete" on planejamento_itens
   for delete to authenticated using (user_id = auth.uid());
+
+-- Cor da tarefa (nula = sem cor). Os nomes são os de src/components/planejamento/tipos.ts.
+alter table planejamento_itens add column if not exists cor text
+  check (cor in ('azul', 'verde', 'amarelo', 'laranja', 'vermelho', 'rosa', 'roxo'));

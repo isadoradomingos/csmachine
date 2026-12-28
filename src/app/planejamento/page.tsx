@@ -8,9 +8,9 @@ import MenuLateral from "@/components/MenuLateral";
 import LogoInicio from "@/components/LogoInicio";
 import SeletorArea, { type Area } from "@/components/SeletorArea";
 import ListaDia from "@/components/planejamento/ListaDia";
-import AdicionarTarefa from "@/components/planejamento/AdicionarTarefa";
+import BotaoCheckout from "@/components/planejamento/BotaoCheckout";
 import ModalTarefa from "@/components/planejamento/ModalTarefa";
-import { porOrdem, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
+import { porOrdem, type CamposTarefa, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
 
 const PAGINA = 1000; // máximo de linhas que o Supabase devolve por vez
 
@@ -20,7 +20,7 @@ async function buscarSemana(segunda: string): Promise<Tarefa[] | null> {
   for (let de = 0; ; de += PAGINA) {
     const { data, error } = await supabase
       .from("planejamento_itens")
-      .select("id, user_id, data, titulo, descricao, feito, ordem, created_at")
+      .select("id, user_id, data, titulo, descricao, feito, ordem, cor, created_at")
       .gte("data", segunda)
       .lte("data", somarDias(segunda, 6))
       .order("id")
@@ -98,29 +98,34 @@ export default function PlanejamentoPage() {
   }
 
   // Mostra na hora e grava; se o banco recusar, avisa e recarrega o que está valendo.
-  async function alterar(id: string, campos: Partial<Tarefa>) {
+  async function alterar(id: string, campos: Partial<Tarefa>): Promise<boolean> {
     setErro("");
     setTarefas(ts => ts.map(t => (t.id === id ? { ...t, ...campos } : t)));
     const { data, error } = await supabase.from("planejamento_itens").update(campos).eq("id", id).select("id");
     if (error || !data?.length) {
       await carregar(semanaAtual.current);
       setErro("Não foi possível salvar a alteração. Tente de novo.");
+      return false;
     }
+    return true;
   }
 
   const fimDoDia = (dia: string, menos?: string) =>
     Math.max(0, ...tarefas.filter(t => t.user_id === eu && t.data === dia && t.id !== menos).map(t => t.ordem)) + 1;
 
-  async function criar(dia: string, titulo: string): Promise<boolean> {
-    setErro("");
+  // Abre o quadro em branco; a tarefa só é gravada em "Adicionar".
+  const abrirNova = (dia: string) =>
+    setAberta({ id: "", user_id: eu!, data: dia, titulo: "", descricao: null, feito: false, ordem: 0, cor: null, created_at: "" });
+
+  async function criar(campos: CamposTarefa): Promise<boolean> {
     const { data, error } = await supabase
       .from("planejamento_itens")
-      .insert({ user_id: eu, data: dia, titulo, ordem: fimDoDia(dia) })
-      .select("id, user_id, data, titulo, descricao, feito, ordem, created_at")
+      .insert({ ...campos, user_id: eu, ordem: fimDoDia(campos.data) })
+      .select("id, user_id, data, titulo, descricao, feito, ordem, cor, created_at")
       .single();
-    if (error || !data) { setErro("Não foi possível adicionar a tarefa. Tente de novo."); return false; }
+    if (error || !data) return false;
     const nova = data as Tarefa;
-    if (semanaAtual.current === segundaDaSemana(dia)) setTarefas(ts => [...ts.filter(t => t.id !== nova.id), nova]);
+    if (semanaAtual.current === segundaDaSemana(nova.data)) setTarefas(ts => [...ts.filter(t => t.id !== nova.id), nova]);
     return true;
   }
 
@@ -243,9 +248,21 @@ export default function PlanejamentoPage() {
                     </h2>
                     <ListaDia dia={d} tarefas={visiveis} editavel={minhaSemana} className="flex-1" {...lista}>
                       {minhaSemana
-                        ? <AdicionarTarefa rotulo={dataLonga(d)} aoCriar={titulo => criar(d, titulo)} />
+                        ? (
+                          <button
+                            type="button"
+                            onClick={() => abrirNova(d)}
+                            aria-label={`Adicionar tarefa em ${dataLonga(d)}`}
+                            className="w-full rounded-lg px-2.5 py-2 text-left text-sm text-gray-400 hover:bg-slate-100 hover:text-gray-700 transition-colors"
+                          >
+                            + Adicionar
+                          </button>
+                        )
                         : !visiveis.some(t => t.data === d) && <p className="px-1 text-xs text-gray-400">Nada planejado</p>}
                     </ListaDia>
+                    {minhaSemana && visiveis.some(t => t.data === d) && (
+                      <BotaoCheckout dia={d} tarefas={visiveis.filter(t => t.data === d)} />
+                    )}
                   </section>
                 ))}
               </div>
@@ -295,16 +312,19 @@ export default function PlanejamentoPage() {
 
       {aberta && (
         <ModalTarefa
-          key={aberta.id}
+          key={aberta.id || `nova-${aberta.data}`}
           tarefa={aberta}
           dono={nomeDe(aberta.user_id)}
           editavel={aberta.user_id === eu}
           aoFechar={fecharModal}
           aoExcluir={() => excluir(aberta.id)}
-          aoSalvar={campos => {
+          aoSalvar={async campos => {
             const mudouDia = campos.data !== aberta.data;
-            setAberta(null);
-            alterar(aberta.id, mudouDia ? { ...campos, ordem: fimDoDia(campos.data, aberta.id) } : campos);
+            const ok = !aberta.id
+              ? await criar(campos)
+              : await alterar(aberta.id, mudouDia ? { ...campos, ordem: fimDoDia(campos.data, aberta.id) } : campos);
+            if (ok) setAberta(null);
+            return ok;
           }}
         />
       )}
