@@ -22,7 +22,7 @@ export type Tarefa = {
   cor: Cor | null;
   // Só nas reuniões que vieram do Google Agenda:
   google_evento_id?: string | null;
-  recorrente?: boolean;
+  recorrente?: boolean; // evento de todo dia (ver src/lib/agenda/dailies.ts)
   privado?: boolean; // para os colegas o título é "Ocupado"
   hora?: string | null;
   hora_fim?: string | null;

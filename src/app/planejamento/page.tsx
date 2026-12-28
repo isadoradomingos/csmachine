@@ -187,16 +187,16 @@ export default function PlanejamentoPage() {
     }
   }
 
-  async function mudarRegulares(mostrar: boolean) {
+  async function mudarDailies(mostrar: boolean) {
     const trocar = (v: boolean) => setConexoes(cs => cs?.map(c => (c.user_id === eu ? { ...c, mostrar_recorrentes: v } : c)) ?? null);
     trocar(mostrar);
     const { error } = await supabase.from("agenda_conexoes").update({ mostrar_recorrentes: mostrar }).eq("user_id", eu!);
     if (error) { trocar(!mostrar); setErro("Não foi possível salvar a alteração. Tente de novo."); }
   }
 
-  // Quem desligou as reuniões regulares não as mostra nem para si nem para a equipe.
-  const semRegulares = new Set((conexoes ?? []).filter(c => !c.mostrar_recorrentes).map(c => c.user_id));
-  const naTela = tarefas.filter(t => !t.recorrente || !semRegulares.has(t.user_id));
+  // Quem desligou os eventos de todo dia não os mostra nem para si nem para a equipe.
+  const semDailies = new Set((conexoes ?? []).filter(c => !c.mostrar_recorrentes).map(c => c.user_id));
+  const naTela = tarefas.filter(t => !t.recorrente || !semDailies.has(t.user_id));
 
   function soltar(dia: string, posicao: number) {
     const tarefa = tarefas.find(t => t.id === arrastando);
@@ -288,7 +288,7 @@ export default function PlanejamentoPage() {
         {visao === "minha" && conexoes && (
           <BarraAgenda
             conexao={minhaConexao}
-            aoMudarRegulares={mudarRegulares}
+            aoMudarDailies={mudarDailies}
             aoDesconectar={() => {
               agendaLida.current = {};
               setConexoes(cs => cs?.filter(c => c.user_id !== eu) ?? null);

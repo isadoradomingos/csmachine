@@ -1,6 +1,7 @@
 // Só no servidor: copia as reuniões confirmadas da agenda para o planejamento.
 import { supabaseAdmin } from "@/lib/adminApi";
 import { somarDias } from "@/lib/semana";
+import { acharDailies } from "./dailies";
 import { lerEventos, ReconectarAgenda, type EventoGoogle } from "./google";
 
 // Confirmado = a pessoa aceitou o convite, ou o evento é dela.
@@ -18,10 +19,10 @@ type Novo = {
   };
 };
 
-function paraItens(e: EventoGoogle, userId: string, de: string, ate: string): Novo[] {
+function paraItens(e: EventoGoogle, daily: boolean, userId: string, de: string, ate: string): Novo[] {
   const privado = e.visibility === "private" || e.visibility === "confidential";
   const titulo = (e.summary?.trim() || "(sem título)").slice(0, 160).trim();
-  const base = { user_id: userId, titulo: privado ? "Ocupado" : titulo, recorrente: !!e.recurringEventId, privado };
+  const base = { user_id: userId, titulo: privado ? "Ocupado" : titulo, recorrente: daily, privado };
   const noPeriodo = (dia: string) => dia >= de && dia < ate;
 
   if (e.start?.dateTime) {
@@ -66,8 +67,9 @@ export async function sincronizarAgenda(userId: string, segunda: string, semanas
     throw err;
   }
 
+  const dailies = acharDailies(eventos);
   const novos = new Map(
-    eventos.filter(confirmado).flatMap(e => paraItens(e, userId, segunda, ate)).map(n => [n.item.google_evento_id, n] as const)
+    eventos.filter(confirmado).flatMap(e => paraItens(e, dailies.has(e.id), userId, segunda, ate)).map(n => [n.item.google_evento_id, n] as const)
   );
 
   const gravados = novos.size

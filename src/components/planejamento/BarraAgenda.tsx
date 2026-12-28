@@ -4,10 +4,10 @@ import { useState } from "react";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 import type { Conexao } from "./tipos";
 
-// Conectar/desconectar o Google Agenda e escolher se as reuniões regulares aparecem.
-export default function BarraAgenda({ conexao, aoMudarRegulares, aoDesconectar }: {
+// Conectar/desconectar o Google Agenda e escolher se os eventos de todo dia (daily, almoço) aparecem.
+export default function BarraAgenda({ conexao, aoMudarDailies, aoDesconectar }: {
   conexao: Conexao | null;
-  aoMudarRegulares: (mostrar: boolean) => void;
+  aoMudarDailies: (mostrar: boolean) => void;
   aoDesconectar: () => void;
 }) {
   const [ocupado, setOcupado] = useState(false);
@@ -54,14 +54,14 @@ export default function BarraAgenda({ conexao, aoMudarRegulares, aoDesconectar }
             type="button"
             role="switch"
             aria-checked={conexao.mostrar_recorrentes}
-            onClick={() => aoMudarRegulares(!conexao.mostrar_recorrentes)}
-            title="Reuniões que se repetem, como a daily"
+            onClick={() => aoMudarDailies(!conexao.mostrar_recorrentes)}
+            title="Por exemplo: daily e almoço. Os eventos semanais aparecem sempre."
             className="flex items-center gap-2 text-left hover:text-gray-700 dark:hover:text-white"
           >
             <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${conexao.mostrar_recorrentes ? "bg-blue-600" : "bg-slate-300"}`}>
               <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${conexao.mostrar_recorrentes ? "translate-x-[18px]" : "translate-x-0.5"}`} />
             </span>
-            Mostrar reuniões regulares
+            Incluir eventos que se repetem todos os dias
           </button>
           <button type="button" onClick={desconectar} onBlur={() => setConfirmar(false)} disabled={ocupado} className={confirmar ? "font-medium text-red-500" : "hover:text-gray-700 dark:hover:text-white"}>
             {confirmar ? "Clique de novo para desconectar" : "Desconectar agenda"}
