@@ -20,8 +20,18 @@ export type Tarefa = {
   feito: boolean;
   ordem: number;
   cor: Cor | null;
+  // Só nas reuniões que vieram do Google Agenda:
+  google_evento_id?: string | null;
+  recorrente?: boolean;
+  privado?: boolean; // para os colegas o título é "Ocupado"
+  hora?: string | null;
+  hora_fim?: string | null;
   created_at: string;
 };
+
+export type Conexao = { user_id: string; mostrar_recorrentes: boolean; precisa_reconectar: boolean };
+
+export const horario = (t: Tarefa) => (t.hora ? `${t.hora}${t.hora_fim ? ` – ${t.hora_fim}` : ""}` : "Dia inteiro");
 
 // O que a pessoa preenche no quadro da tarefa.
 export type CamposTarefa = Pick<Tarefa, "titulo" | "data" | "descricao" | "feito" | "cor">;

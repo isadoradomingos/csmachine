@@ -4,15 +4,17 @@ import { useEffect, useState } from "react";
 import { porOrdem, type Tarefa } from "./tipos";
 
 // Texto do checkout diário no Discord ("* " vira tópico lá).
-// Leva as concluídas; se nenhuma foi marcada no dia, leva todas.
-function textoCheckout(dia: string, tarefas: Tarefa[]) {
-  const feitas = tarefas.filter(t => t.feito);
+// Leva as concluídas e as reuniões; se nenhuma tarefa foi marcada no dia, leva todas.
+// Reunião privada fica de fora: o texto vai para o canal da equipe.
+function textoCheckout(dia: string, todas: Tarefa[]) {
+  const tarefas = todas.filter(t => !t.privado);
+  const feitas = tarefas.some(t => t.feito && !t.google_evento_id) ? tarefas.filter(t => t.feito || t.google_evento_id) : [];
   const lista = [...(feitas.length ? feitas : tarefas)].sort(porOrdem);
   const [, mes, d] = dia.split("-");
   return {
     texto: `Checkout ${d}/${mes}:\n\n${lista.map(t => `* ${t.titulo}`).join("\n")}`,
     aviso: feitas.length
-      ? `Copiado: ${feitas.length} ${feitas.length === 1 ? "concluída" : "concluídas"}`
+      ? `Copiado: ${feitas.length} de ${tarefas.length}`
       : `Copiado: ${lista.length === 1 ? "1 tarefa" : `todas as ${lista.length}`}`,
   };
 }
@@ -40,7 +42,7 @@ export default function BotaoCheckout({ dia, tarefas }: { dia: string; tarefas: 
     <button
       type="button"
       onClick={copiar}
-      title="Copia as tarefas concluídas do dia (ou todas, se nenhuma estiver marcada)"
+      title="Copia as tarefas concluídas e as reuniões do dia (ou tudo, se nenhuma tarefa estiver marcada)"
       className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-medium text-gray-600 hover:border-blue-300 hover:text-blue-600 transition-colors"
     >
       <span aria-live="polite">{aviso || "Copiar para checkout"}</span>

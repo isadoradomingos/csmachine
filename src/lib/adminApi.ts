@@ -1,4 +1,5 @@
-import { createClient } from "@supabase/supabase-js";
+import { timingSafeEqual } from "crypto";
+import { createClient, type User } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 // Uso só no servidor (rotas em /api): usa a service role, que ignora RLS.
@@ -6,6 +7,23 @@ export const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
+
+// Quem chamou a rota, pelo token da sessão (ver fetchAdmin); null se não estiver logado.
+export async function usuarioLogado(request: Request): Promise<User | null> {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  return error ? null : data.user;
+}
+
+// Chamada agendada da Vercel: ela manda "Authorization: Bearer <CRON_SECRET>" sozinha.
+export function chamadaDoAgendador(request: Request): boolean {
+  const segredo = process.env.CRON_SECRET;
+  if (!segredo || segredo.length < 16) return false;
+  const a = Buffer.from(request.headers.get("authorization") ?? "");
+  const b = Buffer.from(`Bearer ${segredo}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 // Confere se quem chamou a rota está logado e é admin.
 // O navegador manda o token da sessão no cabeçalho Authorization (ver fetchAdmin).

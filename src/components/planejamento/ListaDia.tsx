@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { CORES, porOrdem, type Tarefa } from "./tipos";
+import { CORES, horario, porOrdem, type Tarefa } from "./tipos";
 
 // Tarefas de uma pessoa em um dia. Se for editável, aceita arrastar e soltar
 // (entre dias ou para mudar a posição) e marcar como concluída.
+// Reunião do Google Agenda não se arrasta: o dia e o horário vêm de lá.
 export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrastar, aoSoltar, aoAbrir, aoMarcar, children, className = "" }: {
   dia: string;
   tarefas: Tarefa[];
@@ -60,7 +61,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
           {mostrar !== null && outras[mostrar]?.id === t.id && linha}
           <div
             data-tarefa={t.id}
-            draggable={editavel}
+            draggable={editavel && !t.google_evento_id}
             onDragStart={e => {
               e.dataTransfer.setData("text/plain", t.titulo);
               e.dataTransfer.effectAllowed = "move";
@@ -68,7 +69,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
               setTimeout(() => aoArrastar(t.id), 0);
             }}
             onDragEnd={() => { setPosicao(null); aoArrastar(null); }}
-            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 shadow-sm transition ${t.cor ? `border-l-4 hover:shadow-md ${CORES[t.cor].cartao}` : "border-slate-200 bg-white hover:border-blue-300"} ${editavel ? "cursor-grab active:cursor-grabbing" : ""} ${arrastando === t.id ? "opacity-40" : ""}`}
+            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 shadow-sm transition ${t.cor ? `border-l-4 hover:shadow-md ${CORES[t.cor].cartao}` : "border-slate-200 bg-white hover:border-blue-300"} ${editavel && !t.google_evento_id ? "cursor-grab active:cursor-grabbing" : ""} ${arrastando === t.id ? "opacity-40" : ""}`}
           >
             {(editavel || t.feito) && (
               <input
@@ -81,6 +82,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
               />
             )}
             <button type="button" onClick={() => aoAbrir(t)} className="min-w-0 flex-1 text-left cursor-pointer">
+              {t.google_evento_id && <span className="block text-xs font-medium text-blue-600">{horario(t)}</span>}
               <span className={`block text-sm break-words ${t.feito ? "line-through text-gray-500" : "text-gray-800"}`}>{t.titulo}</span>
               {t.descricao && <span className="block text-xs text-gray-500 mt-0.5 line-clamp-2 break-words">{t.descricao}</span>}
             </button>

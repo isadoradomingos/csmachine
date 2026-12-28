@@ -3,25 +3,14 @@
 // Proteção: exige o cabeçalho "Authorization: Bearer <CRON_SECRET>", que a Vercel
 // envia sozinha nas chamadas agendadas quando CRON_SECRET está configurado.
 
-import { timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { sincronizarBugs } from "@/lib/monday/sync";
-import { exigirAdmin } from "@/lib/adminApi";
+import { chamadaDoAgendador, exigirAdmin } from "@/lib/adminApi";
 
 export const maxDuration = 120;
 
-function autorizado(request: Request): boolean {
-  const segredo = process.env.CRON_SECRET;
-  if (!segredo || segredo.length < 16) return false;
-  const recebido = request.headers.get("authorization") ?? "";
-  const esperado = `Bearer ${segredo}`;
-  const a = Buffer.from(recebido);
-  const b = Buffer.from(esperado);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export async function GET(request: Request) {
-  if (!autorizado(request)) {
+  if (!chamadaDoAgendador(request)) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 

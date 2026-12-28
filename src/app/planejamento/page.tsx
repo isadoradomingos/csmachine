@@ -3,30 +3,44 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { fetchAdmin } from "@/lib/fetchAdmin";
 import { dataLonga, diaMes, nomeDia, paraTexto, rotuloSemana, segundaDaSemana, somarDias } from "@/lib/semana";
 import MenuLateral from "@/components/MenuLateral";
 import LogoInicio from "@/components/LogoInicio";
 import SeletorArea, { type Area } from "@/components/SeletorArea";
 import ListaDia from "@/components/planejamento/ListaDia";
+import BarraAgenda from "@/components/planejamento/BarraAgenda";
 import BotaoCheckout from "@/components/planejamento/BotaoCheckout";
 import ModalTarefa from "@/components/planejamento/ModalTarefa";
-import { porOrdem, type CamposTarefa, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
+import { porOrdem, type CamposTarefa, type Conexao, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
+
+const COLUNAS = "id, user_id, data, titulo, descricao, feito, ordem, cor, google_evento_id, recorrente, privado, hora, hora_fim, created_at";
+const INTERVALO_AGENDA = 60_000; // não lê a mesma semana da agenda mais de uma vez por minuto
+
+// Resposta da volta do Google (/api/agenda/retorno).
+const AVISOS_AGENDA: Record<string, string> = {
+  negado: "A agenda não foi conectada: faltou autorizar a leitura no Google.",
+  conta: "Conecte a agenda do mesmo e-mail que você usa no CRM.",
+  erro: "Não foi possível conectar a agenda. Tente de novo.",
+};
 
 const PAGINA = 1000; // máximo de linhas que o Supabase devolve por vez
 
-// Todas as tarefas da semana (de todo mundo).
+// Todas as tarefas e reuniões da semana (de todo mundo). O título verdadeiro das
+// reuniões privadas só vem nas da própria pessoa; nas dos colegas fica "Ocupado".
 async function buscarSemana(segunda: string): Promise<Tarefa[] | null> {
   const todas: Tarefa[] = [];
   for (let de = 0; ; de += PAGINA) {
     const { data, error } = await supabase
       .from("planejamento_itens")
-      .select("id, user_id, data, titulo, descricao, feito, ordem, cor, created_at")
+      .select(`${COLUNAS}, planejamento_privado(titulo)`)
       .gte("data", segunda)
       .lte("data", somarDias(segunda, 6))
       .order("id")
       .range(de, de + PAGINA - 1);
     if (error) return null;
-    todas.push(...(data as Tarefa[]));
+    type Linha = Tarefa & { planejamento_privado: { titulo: string } | null };
+    todas.push(...(data as unknown as Linha[]).map(({ planejamento_privado: p, ...t }) => (p ? { ...t, titulo: p.titulo } : t)));
     if (data.length < PAGINA) return todas;
   }
 }
@@ -43,23 +57,33 @@ export default function PlanejamentoPage() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [semanaCarregada, setSemanaCarregada] = useState("");
   const [erro, setErro] = useState("");
+  const [avisoAgenda, setAvisoAgenda] = useState("");
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [aberta, setAberta] = useState<Tarefa | null>(null);
+  const [conexoes, setConexoes] = useState<Conexao[] | null>(null); // null = ainda não carregou
   const semanaAtual = useRef("");
+  const agendaLida = useRef<Record<string, number>>({});
 
   useEffect(() => {
     let ativo = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push("/login"); return; }
-      const [{ data: perfis }, { data: listaAreas }] = await Promise.all([
+      const [{ data: perfis }, { data: listaAreas }, { data: agendas }] = await Promise.all([
         supabase.from("profiles").select("id, full_name, area_id, ativo").order("full_name"),
         supabase.from("areas").select("id, nome, grupo, ordem").eq("ativo", true).order("ordem"),
+        supabase.from("agenda_conexoes").select("user_id, mostrar_recorrentes, precisa_reconectar"),
       ]);
       if (!ativo) return;
       const lista = (perfis ?? []) as (Pessoa & { ativo: boolean | null })[];
       setPessoas(lista.filter(p => p.ativo !== false));
       setAreas((listaAreas ?? []) as Area[]);
+      setConexoes(agendas as Conexao[] | null);
+      const retorno = new URLSearchParams(window.location.search).get("agenda");
+      if (retorno) {
+        setAvisoAgenda(AVISOS_AGENDA[retorno] ?? "");
+        window.history.replaceState(null, "", window.location.pathname);
+      }
       setArea(lista.find(p => p.id === user.id)?.area_id ?? "");
       const agora = paraTexto(new Date());
       setHoje(agora);
@@ -76,6 +100,29 @@ export default function PlanejamentoPage() {
     else setErro("Não foi possível carregar o planejamento. Recarregue a página.");
     setSemanaCarregada(segunda);
   }, []);
+
+  // Traz da agenda a semana na tela e mostra o que mudou.
+  const lerAgenda = useCallback(async (segunda: string) => {
+    if (Date.now() - (agendaLida.current[segunda] ?? 0) < INTERVALO_AGENDA) return;
+    agendaLida.current[segunda] = Date.now();
+    const r = await fetchAdmin("/api/agenda/sincronizar", { semana: segunda }).catch(() => null);
+    if (r?.ok) { setAvisoAgenda(""); if (semanaAtual.current === segunda) await carregar(segunda); }
+    else if (r?.status === 409) setConexoes(cs => cs?.map(c => (c.user_id === eu ? { ...c, precisa_reconectar: true } : c)) ?? null);
+    else setAvisoAgenda("Não foi possível atualizar sua agenda agora. As reuniões podem estar desatualizadas.");
+  }, [carregar, eu]);
+
+  const minhaConexao = conexoes?.find(c => c.user_id === eu) ?? null;
+  const agendaAtiva = !!minhaConexao && !minhaConexao.precisa_reconectar;
+
+  useEffect(() => {
+    if (!semana || !agendaAtiva) return;
+    // lerAgenda() é async; o setState acontece depois do await.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    lerAgenda(semana);
+    const aoVoltar = () => lerAgenda(semana);
+    window.addEventListener("focus", aoVoltar);
+    return () => window.removeEventListener("focus", aoVoltar);
+  }, [semana, agendaAtiva, lerAgenda]);
 
   useEffect(() => {
     if (!semana) return;
@@ -121,7 +168,7 @@ export default function PlanejamentoPage() {
     const { data, error } = await supabase
       .from("planejamento_itens")
       .insert({ ...campos, user_id: eu, ordem: fimDoDia(campos.data) })
-      .select("id, user_id, data, titulo, descricao, feito, ordem, cor, created_at")
+      .select(COLUNAS)
       .single();
     if (error || !data) return false;
     const nova = data as Tarefa;
@@ -140,11 +187,22 @@ export default function PlanejamentoPage() {
     }
   }
 
+  async function mudarRegulares(mostrar: boolean) {
+    const trocar = (v: boolean) => setConexoes(cs => cs?.map(c => (c.user_id === eu ? { ...c, mostrar_recorrentes: v } : c)) ?? null);
+    trocar(mostrar);
+    const { error } = await supabase.from("agenda_conexoes").update({ mostrar_recorrentes: mostrar }).eq("user_id", eu!);
+    if (error) { trocar(!mostrar); setErro("Não foi possível salvar a alteração. Tente de novo."); }
+  }
+
+  // Quem desligou as reuniões regulares não as mostra nem para si nem para a equipe.
+  const semRegulares = new Set((conexoes ?? []).filter(c => !c.mostrar_recorrentes).map(c => c.user_id));
+  const naTela = tarefas.filter(t => !t.recorrente || !semRegulares.has(t.user_id));
+
   function soltar(dia: string, posicao: number) {
     const tarefa = tarefas.find(t => t.id === arrastando);
     setArrastando(null);
-    if (!tarefa || tarefa.user_id !== eu) return;
-    const outras = tarefas.filter(t => t.user_id === eu && t.data === dia && t.id !== tarefa.id).sort(porOrdem);
+    if (!tarefa || tarefa.user_id !== eu || tarefa.google_evento_id) return;
+    const outras = naTela.filter(t => t.user_id === eu && t.data === dia && t.id !== tarefa.id).sort(porOrdem);
     const antes = outras[posicao - 1]?.ordem;
     const depois = outras[posicao]?.ordem;
     const ordem =
@@ -159,14 +217,14 @@ export default function PlanejamentoPage() {
 
   const pessoaVista = visao === "minha" ? eu : visao === "equipe" ? null : visao;
   const minhaSemana = pessoaVista === eu;
-  const comTarefa = new Set(tarefas.map(t => t.user_id));
+  const comTarefa = new Set(naTela.map(t => t.user_id));
   // Em uma área aparece todo mundo dela; em "Todas as áreas", só quem planejou algo.
   const equipe = pessoas
     .filter(p => (area ? p.area_id === area : comTarefa.has(p.id) || p.id === eu))
     .sort((a, b) => (a.id === eu ? -1 : b.id === eu ? 1 : a.full_name.localeCompare(b.full_name, "pt-BR")));
   const idsEquipe = new Set(equipe.map(p => p.id));
   // Uma tarefa passada para outra semana sai da tela na hora.
-  const visiveis = tarefas.filter(t =>
+  const visiveis = naTela.filter(t =>
     segundaDaSemana(t.data) === semana && (pessoaVista ? t.user_id === pessoaVista : idsEquipe.has(t.user_id)));
 
   // Segunda a sexta; sábado e domingo só quando têm tarefa.
@@ -224,6 +282,20 @@ export default function PlanejamentoPage() {
         </div>
 
         {erro && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">{erro}</p>}
+
+        {avisoAgenda && <p role="status" className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5">{avisoAgenda}</p>}
+
+        {visao === "minha" && conexoes && (
+          <BarraAgenda
+            conexao={minhaConexao}
+            aoMudarRegulares={mudarRegulares}
+            aoDesconectar={() => {
+              agendaLida.current = {};
+              setConexoes(cs => cs?.filter(c => c.user_id !== eu) ?? null);
+              setTarefas(ts => ts.filter(t => t.user_id !== eu || !t.google_evento_id));
+            }}
+          />
+        )}
 
         {carregando ? (
           <p className="text-sm text-slate-400 py-10 text-center">Carregando...</p>
@@ -320,8 +392,11 @@ export default function PlanejamentoPage() {
           aoExcluir={() => excluir(aberta.id)}
           aoSalvar={async campos => {
             const mudouDia = campos.data !== aberta.data;
+            const { descricao, feito, cor } = campos;
             const ok = !aberta.id
               ? await criar(campos)
+              // Da reunião só vai o que é do CRM; o título de uma privada não pode ir para a tabela que todos leem.
+              : aberta.google_evento_id ? await alterar(aberta.id, { descricao, feito, cor })
               : await alterar(aberta.id, mudouDia ? { ...campos, ordem: fimDoDia(campos.data, aberta.id) } : campos);
             if (ok) setAberta(null);
             return ok;

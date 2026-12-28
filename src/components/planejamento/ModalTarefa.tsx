@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CORES, type CamposTarefa, type Cor, type Tarefa } from "./tipos";
+import { CORES, horario, type CamposTarefa, type Cor, type Tarefa } from "./tipos";
 
 // Quadro completo da tarefa, para criar (tarefa sem id) ou editar. Tarefa de outra pessoa abre só para leitura.
 export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExcluir, aoFechar }: {
@@ -22,6 +22,7 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
   const [erro, setErro] = useState(false);
 
   const nova = !tarefa.id;
+  const daAgenda = !!tarefa.google_evento_id;
   const mudou = titulo !== tarefa.titulo || data !== tarefa.data || descricao !== (tarefa.descricao ?? "") || feito !== tarefa.feito || cor !== tarefa.cor;
 
   async function salvar() {
@@ -51,16 +52,22 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
         className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 space-y-4"
       >
         <div className="flex items-start justify-between gap-3">
-          <h2 id="titulo-modal-tarefa" className="font-semibold text-gray-900">{nova ? "Nova tarefa" : editavel ? "Tarefa" : `Tarefa de ${dono}`}</h2>
+          <h2 id="titulo-modal-tarefa" className="font-semibold text-gray-900">{nova ? "Nova tarefa" : `${daAgenda ? "Reunião" : "Tarefa"}${editavel ? "" : ` de ${dono}`}`}</h2>
           <button type="button" onClick={aoFechar} aria-label="Fechar" className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
         </div>
+        {daAgenda && (
+          <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">
+            {horario(tarefa)} · Google Agenda
+            {editavel && <span className="block mt-0.5">Para mudar o título, o dia ou o horário, altere na agenda.{tarefa.privado && " É privada: os colegas veem só “Ocupado”, mas veem os detalhes que você escrever aqui."}</span>}
+          </p>
+        )}
         <label className="block">
-          <span className="block text-xs font-medium text-gray-600 mb-1">Tarefa</span>
-          <input value={titulo} onChange={e => setTitulo(e.target.value)} required autoFocus={nova} maxLength={160} disabled={!editavel} placeholder={nova ? "O que você vai fazer?" : ""} className={campo} />
+          <span className="block text-xs font-medium text-gray-600 mb-1">{daAgenda ? "Reunião" : "Tarefa"}</span>
+          <input value={titulo} onChange={e => setTitulo(e.target.value)} required autoFocus={nova} maxLength={160} disabled={!editavel || daAgenda} placeholder={nova ? "O que você vai fazer?" : ""} className={campo} />
         </label>
         <label className="block">
           <span className="block text-xs font-medium text-gray-600 mb-1">Dia</span>
-          <input type="date" value={data} onChange={e => setData(e.target.value)} required disabled={!editavel} className={campo} />
+          <input type="date" value={data} onChange={e => setData(e.target.value)} required disabled={!editavel || daAgenda} className={campo} />
         </label>
         <label className="block">
           <span className="block text-xs font-medium text-gray-600 mb-1">Detalhes</span>
@@ -95,7 +102,7 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
           <div className="flex items-center justify-between gap-3 pt-2">
             {nova ? (
               <button type="button" onClick={aoFechar} className="text-sm text-gray-500 hover:text-gray-700 font-medium">Cancelar</button>
-            ) : (
+            ) : daAgenda ? <span /> : (
               <button
                 type="button"
                 onClick={() => (confirmar ? aoExcluir() : setConfirmar(true))}
