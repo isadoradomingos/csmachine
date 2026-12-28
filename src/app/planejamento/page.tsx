@@ -13,7 +13,7 @@ import BotaoCheckout from "@/components/planejamento/BotaoCheckout";
 import ModalTarefa from "@/components/planejamento/ModalTarefa";
 import { porOrdem, type CamposTarefa, type Conexao, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
 
-const COLUNAS = "id, user_id, data, titulo, descricao, feito, ordem, cor, google_evento_id, recorrente, privado, hora, hora_fim, created_at";
+const COLUNAS = "id, user_id, data, titulo, descricao, feito, ordem, cor, google_evento_id, recorrente, privado, oculto, hora, hora_fim, created_at";
 const INTERVALO_AGENDA = 60_000; // não lê a mesma semana da agenda mais de uma vez por minuto
 
 // Resposta da volta do Google (/api/agenda/retorno).
@@ -186,6 +186,13 @@ export default function PlanejamentoPage() {
     }
   }
 
+  // Evento da agenda não é apagado, só escondido: apagado, ele voltaria na próxima leitura da agenda.
+  function remover(t: Tarefa) {
+    if (!t.google_evento_id) { excluir(t.id); return; }
+    setAberta(null);
+    alterar(t.id, { oculto: true });
+  }
+
   async function mudarDailies(mostrar: boolean) {
     const trocar = (v: boolean) => setConexoes(cs => cs?.map(c => (c.user_id === eu ? { ...c, mostrar_recorrentes: v } : c)) ?? null);
     trocar(mostrar);
@@ -195,7 +202,7 @@ export default function PlanejamentoPage() {
 
   // Quem desligou os eventos de todo dia não os mostra nem para si nem para a equipe.
   const semDailies = new Set((conexoes ?? []).filter(c => !c.mostrar_recorrentes).map(c => c.user_id));
-  const naTela = tarefas.filter(t => !t.recorrente || !semDailies.has(t.user_id));
+  const naTela = tarefas.filter(t => !t.oculto && (!t.recorrente || !semDailies.has(t.user_id)));
 
   function soltar(dia: string, posicao: number) {
     const tarefa = tarefas.find(t => t.id === arrastando);
@@ -231,6 +238,7 @@ export default function PlanejamentoPage() {
     ? [0, 1, 2, 3, 4, 5, 6].map(i => somarDias(semana, i)).filter((d, i) => i < 5 || visiveis.some(t => t.data === d))
     : [];
   const carregando = !eu || semanaCarregada !== semana;
+  const removidos = minhaSemana ? tarefas.filter(t => t.oculto && t.user_id === eu && segundaDaSemana(t.data) === semana) : [];
   const feitas = visiveis.filter(t => t.feito).length;
 
   const lista = {
@@ -292,6 +300,12 @@ export default function PlanejamentoPage() {
                 </>
               )}
               <span>{visiveis.length === 0 ? "Nenhuma tarefa nesta semana" : `${feitas} de ${visiveis.length} ${visiveis.length === 1 ? "tarefa concluída" : "tarefas concluídas"}`}</span>
+              {removidos.length > 0 && (
+                <span>
+                  · {removidos.length} {removidos.length === 1 ? "evento removido" : "eventos removidos"}{" "}
+                  <button type="button" onClick={() => removidos.forEach(t => alterar(t.id, { oculto: false }))} className="font-medium text-blue-600 hover:underline">Restaurar</button>
+                </span>
+              )}
             </div>
             <div className="overflow-x-auto pb-2">
               <div className="grid gap-3 md:grid-cols-[repeat(var(--dias),minmax(9rem,1fr))]" style={{ "--dias": dias.length } as React.CSSProperties}>
@@ -372,7 +386,7 @@ export default function PlanejamentoPage() {
           dono={nomeDe(aberta.user_id)}
           editavel={aberta.user_id === eu}
           aoFechar={fecharModal}
-          aoExcluir={() => excluir(aberta.id)}
+          aoExcluir={() => remover(aberta)}
           aoSalvar={async campos => {
             const mudouDia = campos.data !== aberta.data;
             const { descricao, feito, cor } = campos;

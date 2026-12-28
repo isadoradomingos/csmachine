@@ -5,6 +5,8 @@
 alter table planejamento_itens add column if not exists google_evento_id text;
 alter table planejamento_itens add column if not exists recorrente boolean not null default false;
 alter table planejamento_itens add column if not exists privado boolean not null default false;
+-- Evento que a pessoa removeu do planejamento (a leitura da agenda não mexe nesta coluna).
+alter table planejamento_itens add column if not exists oculto boolean not null default false;
 alter table planejamento_itens add column if not exists hora text;
 alter table planejamento_itens add column if not exists hora_fim text;
 

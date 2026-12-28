@@ -108,7 +108,11 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
           <div className="flex items-center justify-between gap-3 pt-2">
             {nova ? (
               <button type="button" onClick={aoFechar} className="text-sm text-gray-500 hover:text-gray-700 font-medium">Cancelar</button>
-            ) : daAgenda ? <span /> : (
+            ) : daAgenda ? (
+              <button type="button" onClick={aoExcluir} title="Sai só do planejamento. Na sua agenda nada muda." className="text-sm text-red-500 hover:text-red-600 font-medium">
+                Remover do planejamento
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={() => (confirmar ? aoExcluir() : setConfirmar(true))}
