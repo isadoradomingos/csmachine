@@ -26,21 +26,21 @@ const AVISOS_AGENDA: Record<string, string> = {
 
 const PAGINA = 1000; // máximo de linhas que o Supabase devolve por vez
 
-// Todas as tarefas e reuniões da semana (de todo mundo). O título verdadeiro das
-// reuniões privadas só vem nas da própria pessoa; nas dos colegas fica "Ocupado".
+// Todas as tarefas e reuniões da semana (de todo mundo). O link das reuniões e o
+// título verdadeiro das privadas só vêm nas da própria pessoa.
 async function buscarSemana(segunda: string): Promise<Tarefa[] | null> {
   const todas: Tarefa[] = [];
   for (let de = 0; ; de += PAGINA) {
     const { data, error } = await supabase
       .from("planejamento_itens")
-      .select(`${COLUNAS}, planejamento_privado(titulo)`)
+      .select(`${COLUNAS}, planejamento_privado(titulo, link)`)
       .gte("data", segunda)
       .lte("data", somarDias(segunda, 6))
       .order("id")
       .range(de, de + PAGINA - 1);
     if (error) return null;
-    type Linha = Tarefa & { planejamento_privado: { titulo: string } | null };
-    todas.push(...(data as unknown as Linha[]).map(({ planejamento_privado: p, ...t }) => (p ? { ...t, titulo: p.titulo } : t)));
+    type Linha = Tarefa & { planejamento_privado: { titulo: string; link: string | null } | null };
+    todas.push(...(data as unknown as Linha[]).map(({ planejamento_privado: p, ...t }) => (p ? { ...t, ...p } : t)));
     if (data.length < PAGINA) return todas;
   }
 }

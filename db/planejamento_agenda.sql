@@ -11,13 +11,14 @@ alter table planejamento_itens add column if not exists hora_fim text;
 create unique index if not exists planejamento_itens_evento_idx
   on planejamento_itens (user_id, google_evento_id);
 
--- Título de verdade das reuniões privadas. Em planejamento_itens elas ficam como
+-- Título de verdade das reuniões privadas e link das chamadas. Em planejamento_itens elas ficam como
 -- "Ocupado"; aqui só a própria pessoa consegue ler, e só o servidor grava.
 create table if not exists planejamento_privado (
   item_id uuid primary key references planejamento_itens(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   titulo text not null
 );
+alter table planejamento_privado add column if not exists link text;
 
 alter table planejamento_privado enable row level security;
 revoke insert, update, delete on planejamento_privado from anon, authenticated;

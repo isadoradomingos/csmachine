@@ -110,6 +110,8 @@ export type EventoGoogle = {
   summary?: string;
   visibility?: string;
   recurringEventId?: string;
+  hangoutLink?: string; // Google Meet
+  conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] }; // Meet, Zoom, Teams...
   start?: Quando;
   end?: Quando;
   organizer?: { self?: boolean };

@@ -24,6 +24,7 @@ export type Tarefa = {
   google_evento_id?: string | null;
   recorrente?: boolean; // evento de todo dia (ver src/lib/agenda/dailies.ts)
   privado?: boolean; // para os colegas o título é "Ocupado"
+  link?: string | null; // da chamada; só vem nas da própria pessoa
   hora?: string | null;
   hora_fim?: string | null;
   created_at: string;

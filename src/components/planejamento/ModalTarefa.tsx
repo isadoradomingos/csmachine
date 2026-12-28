@@ -62,6 +62,11 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
             {editavel && <span className="block mt-0.5">Para mudar o título, o dia ou o horário, altere na agenda.{tarefa.privado && " É privada: os colegas veem só “Ocupado”, mas veem os detalhes que você escrever aqui."}</span>}
           </p>
         )}
+        {tarefa.link && (
+          <a href={tarefa.link} target="_blank" rel="noopener noreferrer" className="block rounded-lg border border-blue-200 px-3 py-2 text-center text-sm font-medium text-blue-600 hover:bg-blue-50">
+            Entrar na reunião
+          </a>
+        )}
         <label className="block">
           <span className="block text-xs font-medium text-gray-600 mb-1">{daAgenda ? "Reunião" : "Tarefa"}</span>
           <input value={titulo} onChange={e => setTitulo(e.target.value)} required autoFocus={nova} maxLength={160} disabled={!editavel || daAgenda} placeholder={nova ? "O que você vai fazer?" : ""} className={campo} />

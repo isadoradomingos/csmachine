@@ -13,16 +13,23 @@ function confirmado(e: EventoGoogle): boolean {
 
 type Novo = {
   titulo: string; // o verdadeiro, mesmo nas privadas
+  link: string | null; // para entrar na chamada
   item: {
     user_id: string; google_evento_id: string; titulo: string; recorrente: boolean; privado: boolean;
     data: string; hora: string | null; hora_fim: string | null; ordem: number;
   };
 };
 
+function linkDaChamada(e: EventoGoogle): string | null {
+  const link = e.hangoutLink ?? e.conferenceData?.entryPoints?.find(p => p.entryPointType === "video")?.uri;
+  return link?.startsWith("https://") ? link : null;
+}
+
 function paraItens(e: EventoGoogle, daily: boolean, userId: string, de: string, ate: string): Novo[] {
   const privado = e.visibility === "private" || e.visibility === "confidential";
   const titulo = (e.summary?.trim() || "(sem título)").slice(0, 160).trim();
   const base = { user_id: userId, titulo: privado ? "Ocupado" : titulo, recorrente: daily, privado };
+  const link = linkDaChamada(e);
   const noPeriodo = (dia: string) => dia >= de && dia < ate;
 
   if (e.start?.dateTime) {
@@ -31,7 +38,7 @@ function paraItens(e: EventoGoogle, daily: boolean, userId: string, de: string, 
     const [h, m] = hora.split(":").map(Number);
     if (!noPeriodo(data)) return [];
     // A ordem negativa deixa as reuniões antes das tarefas, por horário.
-    return [{ item: { ...base, google_evento_id: e.id, data, hora, hora_fim: e.end?.dateTime?.slice(11, 16) ?? null, ordem: h * 60 + m - 10_000 }, titulo }];
+    return [{ item: { ...base, google_evento_id: e.id, data, hora, hora_fim: e.end?.dateTime?.slice(11, 16) ?? null, ordem: h * 60 + m - 10_000 }, titulo, link }];
   }
 
   // Dia inteiro: um item por dia (o fim do Google não entra na conta).
@@ -39,7 +46,7 @@ function paraItens(e: EventoGoogle, daily: boolean, userId: string, de: string, 
   if (e.start?.date) {
     const fim = e.end?.date ?? somarDias(e.start.date, 1);
     for (let data = e.start.date < de ? de : e.start.date; data < fim && data < ate; data = somarDias(data, 1)) {
-      itens.push({ item: { ...base, google_evento_id: `${e.id}:${data}`, data, hora: null, hora_fim: null, ordem: -10_001 }, titulo });
+      itens.push({ item: { ...base, google_evento_id: `${e.id}:${data}`, data, hora: null, hora_fim: null, ordem: -10_001 }, titulo, link });
     }
   }
   return itens;
@@ -78,12 +85,14 @@ export async function sincronizarAgenda(userId: string, segunda: string, semanas
         .select("id, google_evento_id, privado")) ?? []
     : [];
 
-  // Título verdadeiro das privadas (só a própria pessoa lê).
-  const privados = gravados.filter(g => g.privado)
-    .map(g => ({ item_id: g.id, user_id: userId, titulo: novos.get(g.google_evento_id)!.titulo }));
+  // Título verdadeiro das privadas e link da chamada (só a própria pessoa lê).
+  const privados = gravados.map(g => ({ g, novo: novos.get(g.google_evento_id)! }))
+    .filter(({ g, novo }) => g.privado || novo.link)
+    .map(({ g, novo }) => ({ item_id: g.id, user_id: userId, titulo: novo.titulo, link: novo.link }));
   if (privados.length) conferir(await supabaseAdmin.from("planejamento_privado").upsert(privados));
 
-  const abertos = new Set(gravados.filter(g => !g.privado).map(g => g.id));
+  const comPrivado = new Set(privados.map(p => p.item_id));
+  const abertos = new Set(gravados.map(g => g.id).filter(id => !comPrivado.has(id)));
   const antigos = (conferir(await supabaseAdmin.from("planejamento_privado").select("item_id").eq("user_id", userId)) ?? [])
     .map(p => p.item_id).filter(id => abertos.has(id));
   if (antigos.length) conferir(await supabaseAdmin.from("planejamento_privado").delete().in("item_id", antigos));

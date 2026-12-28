@@ -82,11 +82,18 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
                 className="mt-0.5 h-4 w-4 shrink-0 rounded cursor-pointer disabled:cursor-default"
               />
             )}
-            <button type="button" onClick={() => aoAbrir(t)} className="min-w-0 flex-1 text-left cursor-pointer">
-              {t.google_evento_id && <span className="mb-0.5 flex items-center gap-1.5 text-xs font-medium text-blue-600"><IconeAgenda />{horario(t)}</span>}
-              <span className={`block text-sm break-words ${t.feito ? "line-through text-gray-500" : "text-gray-800"}`}>{t.titulo}</span>
-              {t.descricao && <span className="block text-xs text-gray-500 mt-0.5 line-clamp-2 break-words">{t.descricao}</span>}
-            </button>
+            <div className="min-w-0 flex-1">
+              <button type="button" onClick={() => aoAbrir(t)} className="block w-full text-left cursor-pointer">
+                {t.google_evento_id && <span className="mb-0.5 flex items-center gap-1.5 text-xs font-medium text-blue-600"><IconeAgenda />{horario(t)}</span>}
+                <span className={`block text-sm break-words ${t.feito ? "line-through text-gray-500" : "text-gray-800"}`}>{t.titulo}</span>
+                {t.descricao && <span className="block text-xs text-gray-500 mt-0.5 line-clamp-2 break-words">{t.descricao}</span>}
+              </button>
+              {t.link && (
+                <a href={t.link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-blue-600 hover:underline">
+                  Entrar na reunião
+                </a>
+              )}
+            </div>
           </div>
         </div>
       ))}
