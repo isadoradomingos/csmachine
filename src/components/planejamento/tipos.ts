@@ -20,6 +20,7 @@ export type Tarefa = {
   feito: boolean;
   ordem: number;
   cor: Cor | null;
+  centrais: string[]; // ids dos clientes ligados a ela
   // Só nas reuniões que vieram do Google Agenda:
   google_evento_id?: string | null;
   recorrente?: boolean; // evento de todo dia (ver src/lib/agenda/dailies.ts)
@@ -31,12 +32,16 @@ export type Tarefa = {
   created_at: string;
 };
 
+export type Central = { id: string; marca: string; bandeira: string | null };
+
+export const MAX_CENTRAIS = 30; // o mesmo limite está em db/planejamento_centrais.sql
+
 export type Conexao = { user_id: string; mostrar_recorrentes: boolean; precisa_reconectar: boolean };
 
 export const horario = (t: Tarefa) => (t.hora ? `${t.hora}${t.hora_fim ? ` – ${t.hora_fim}` : ""}` : "Dia inteiro");
 
 // O que a pessoa preenche no quadro da tarefa.
-export type CamposTarefa = Pick<Tarefa, "titulo" | "data" | "descricao" | "feito" | "cor">;
+export type CamposTarefa = Pick<Tarefa, "titulo" | "data" | "descricao" | "feito" | "cor" | "centrais">;
 
 export type Pessoa = { id: string; full_name: string; area_id: string | null };
 

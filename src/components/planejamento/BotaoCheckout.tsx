@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { porOrdem, type Tarefa } from "./tipos";
 
-// Texto do checkout diário no Discord ("* " vira tópico lá).
+// Texto do checkout diário no Discord (lá, ** vira negrito e "- " vira tópico).
 // Leva as concluídas e as reuniões; se nenhuma tarefa foi marcada no dia, leva todas.
 // Reunião privada fica de fora: o texto vai para o canal da equipe.
 function textoCheckout(dia: string, todas: Tarefa[]) {
@@ -12,7 +12,7 @@ function textoCheckout(dia: string, todas: Tarefa[]) {
   const lista = [...(feitas.length ? feitas : tarefas)].sort(porOrdem);
   const [, mes, d] = dia.split("-");
   return {
-    texto: `Checkout ${d}/${mes}:\n\n${lista.map(t => `* ${t.titulo}`).join("\n")}`,
+    texto: `**Checkout ${d}/${mes}:**\n${lista.map(t => `- ${t.titulo}`).join("\n")}`,
     aviso: feitas.length
       ? `Copiado: ${feitas.length} de ${tarefas.length}`
       : `Copiado: ${lista.length === 1 ? "1 tarefa" : `todas as ${lista.length}`}`,

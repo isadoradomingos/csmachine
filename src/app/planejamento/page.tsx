@@ -11,9 +11,9 @@ import ListaDia from "@/components/planejamento/ListaDia";
 import BarraAgenda from "@/components/planejamento/BarraAgenda";
 import BotaoCheckout from "@/components/planejamento/BotaoCheckout";
 import ModalTarefa from "@/components/planejamento/ModalTarefa";
-import { porOrdem, posicionar, type CamposTarefa, type Conexao, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
+import { porOrdem, posicionar, type CamposTarefa, type Central, type Conexao, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
 
-const COLUNAS = "id, user_id, data, titulo, descricao, feito, ordem, cor, google_evento_id, recorrente, privado, oculto, hora, hora_fim, created_at";
+const COLUNAS = "id, user_id, data, titulo, descricao, feito, ordem, cor, centrais, google_evento_id, recorrente, privado, oculto, hora, hora_fim, created_at";
 const INTERVALO_AGENDA = 60_000; // não lê a mesma semana da agenda mais de uma vez por minuto
 
 // Resposta da volta do Google (/api/agenda/retorno).
@@ -61,6 +61,8 @@ export default function PlanejamentoPage() {
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [aberta, setAberta] = useState<Tarefa | null>(null);
   const [conexoes, setConexoes] = useState<Conexao[] | null>(null); // null = ainda não carregou
+  const [centrais, setCentrais] = useState<Record<string, Central>>({}); // as ligadas às tarefas da tela
+  const centraisPedidas = useRef(new Set<string>());
   const semanaAtual = useRef("");
   const agendaLida = useRef<Record<string, number>>({});
 
@@ -138,6 +140,19 @@ export default function PlanejamentoPage() {
     return () => window.removeEventListener("focus", aoVoltar);
   }, [semana, carregar]);
 
+  // Nome e código das centrais que aparecem nas tarefas (só delas, não a base toda).
+  useEffect(() => {
+    const novas = [...new Set(tarefas.flatMap(t => t.centrais))].filter(id => !centraisPedidas.current.has(id));
+    for (let i = 0; i < novas.length; i += 100) {
+      const lote = novas.slice(i, i + 100);
+      lote.forEach(id => centraisPedidas.current.add(id));
+      supabase.from("clients").select("id, marca, bandeira").in("id", lote).then(({ data, error }) => {
+        if (error) lote.forEach(id => centraisPedidas.current.delete(id)); // tenta de novo na próxima leitura
+        else setCentrais(cs => ({ ...cs, ...Object.fromEntries((data as Central[]).map(c => [c.id, c])) }));
+      });
+    }
+  }, [tarefas]);
+
   const fecharModal = useCallback(() => setAberta(null), []);
 
   function mudarSemana(nova: string) {
@@ -164,7 +179,7 @@ export default function PlanejamentoPage() {
 
   // Abre o quadro em branco; a tarefa só é gravada em "Adicionar".
   const abrirNova = (dia: string) =>
-    setAberta({ id: "", user_id: eu!, data: dia, titulo: "", descricao: null, feito: false, ordem: 0, cor: null, created_at: "" });
+    setAberta({ id: "", user_id: eu!, data: dia, titulo: "", descricao: null, feito: false, ordem: 0, cor: null, centrais: [], created_at: "" });
 
   async function criar(campos: CamposTarefa): Promise<boolean> {
     const { data, error } = await supabase
@@ -240,6 +255,7 @@ export default function PlanejamentoPage() {
   const feitas = visiveis.filter(t => t.feito).length;
 
   const lista = {
+    centrais,
     arrastando,
     aoArrastar: setArrastando,
     aoSoltar: soltar,
@@ -381,17 +397,18 @@ export default function PlanejamentoPage() {
         <ModalTarefa
           key={aberta.id || `nova-${aberta.data}`}
           tarefa={aberta}
+          centrais={centrais}
           dono={nomeDe(aberta.user_id)}
           editavel={aberta.user_id === eu}
           aoFechar={fecharModal}
           aoExcluir={() => remover(aberta)}
           aoSalvar={async campos => {
             const mudouDia = campos.data !== aberta.data;
-            const { descricao, feito, cor } = campos;
+            const { descricao, feito, cor, centrais } = campos;
             const ok = !aberta.id
               ? await criar(campos)
               // Da reunião só vai o que é do CRM; o título de uma privada não pode ir para a tabela que todos leem.
-              : aberta.google_evento_id ? await alterar(aberta.id, { descricao, feito, cor })
+              : aberta.google_evento_id ? await alterar(aberta.id, { descricao, feito, cor, centrais })
               : await alterar(aberta.id, mudouDia ? { ...campos, ordem: fimDoDia(campos.data, aberta.id) } : campos);
             if (ok) setAberta(null);
             return ok;

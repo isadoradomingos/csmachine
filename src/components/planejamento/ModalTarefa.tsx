@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import CampoCentrais from "./CampoCentrais";
 import IconeAgenda from "./IconeAgenda";
-import { CORES, horario, type CamposTarefa, type Cor, type Tarefa } from "./tipos";
+import { CORES, horario, type CamposTarefa, type Central, type Cor, type Tarefa } from "./tipos";
 
 // Quadro completo da tarefa, para criar (tarefa sem id) ou editar. Tarefa de outra pessoa abre só para leitura.
-export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExcluir, aoFechar }: {
+export default function ModalTarefa({ tarefa, centrais: conhecidas, dono, editavel, aoSalvar, aoExcluir, aoFechar }: {
   tarefa: Tarefa;
+  centrais: Record<string, Central>;
   dono: string;
   editavel: boolean;
   aoSalvar: (campos: CamposTarefa) => Promise<boolean>; // false = não gravou
@@ -18,19 +20,20 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
   const [descricao, setDescricao] = useState(tarefa.descricao ?? "");
   const [feito, setFeito] = useState(tarefa.feito);
   const [cor, setCor] = useState<Cor | null>(tarefa.cor);
+  const [centrais, setCentrais] = useState(tarefa.centrais);
   const [confirmar, setConfirmar] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState(false);
 
   const nova = !tarefa.id;
   const daAgenda = !!tarefa.google_evento_id;
-  const mudou = titulo !== tarefa.titulo || data !== tarefa.data || descricao !== (tarefa.descricao ?? "") || feito !== tarefa.feito || cor !== tarefa.cor;
+  const mudou = titulo !== tarefa.titulo || data !== tarefa.data || descricao !== (tarefa.descricao ?? "") || feito !== tarefa.feito || cor !== tarefa.cor || centrais.join() !== tarefa.centrais.join();
 
   async function salvar() {
     if (!editavel || salvando || !titulo.trim() || !data) return;
     setSalvando(true);
     setErro(false);
-    const ok = await aoSalvar({ titulo: titulo.trim(), data, descricao: descricao.trim() || null, feito, cor });
+    const ok = await aoSalvar({ titulo: titulo.trim(), data, descricao: descricao.trim() || null, feito, cor, centrais });
     if (!ok) { setErro(true); setSalvando(false); }
   }
 
@@ -59,7 +62,7 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
         {daAgenda && (
           <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">
             <span className="flex items-center gap-1.5"><IconeAgenda />{horario(tarefa)} · Google Agenda</span>
-            {editavel && <span className="block mt-0.5">Para mudar o título, o dia ou o horário, altere na agenda.{tarefa.privado && " É privada: os colegas veem só “Ocupado”, mas veem os detalhes que você escrever aqui."}</span>}
+            {editavel && <span className="block mt-0.5">Para mudar o título, o dia ou o horário, altere na agenda.{tarefa.privado && " É privada: os colegas veem só “Ocupado”, mas veem os detalhes e as centrais que você colocar aqui."}</span>}
           </p>
         )}
         {tarefa.link && (
@@ -79,6 +82,9 @@ export default function ModalTarefa({ tarefa, dono, editavel, aoSalvar, aoExclui
           <span className="block text-xs font-medium text-gray-600 mb-1">Detalhes</span>
           <textarea value={descricao} onChange={e => setDescricao(e.target.value)} rows={4} maxLength={2000} disabled={!editavel} placeholder={editavel ? "Opcional" : ""} className={campo} />
         </label>
+        {(editavel || centrais.length > 0) && (
+          <CampoCentrais ids={centrais} conhecidas={conhecidas} titulo={titulo} editavel={editavel} aoMudar={setCentrais} />
+        )}
         {(editavel || cor) && (
           <fieldset disabled={!editavel}>
             <legend className="block text-xs font-medium text-gray-600 mb-1.5">Cor</legend>

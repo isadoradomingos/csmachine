@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { carregarClientes } from "@/lib/base";
+import { buscarClientes } from "@/lib/busca";
 import SeloBug from "@/components/SeloBug";
 import { useRouter } from "next/navigation";
 import { operacaoLabel } from "@/lib/labels";
@@ -15,11 +16,6 @@ type ClienteBusca = {
   plano: string | null;
   status: string | null;
 };
-
-// Normaliza para busca (ignora acento e caixa)
-function norm(s: string): string {
-  return (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
 
 export default function BuscaClientes() {
   const router = useRouter();
@@ -39,16 +35,7 @@ export default function BuscaClientes() {
     carregar();
   }, [carregar]);
 
-  const resultados = useMemo(() => {
-    const termo = norm(busca.trim());
-    if (!termo) return [];
-    return clientes
-      .filter(c => {
-        const alvo = norm([c.marca, c.bandeira].filter(Boolean).join(" "));
-        return alvo.includes(termo);
-      })
-      .slice(0, 30);
-  }, [busca, clientes]);
+  const resultados = useMemo(() => buscarClientes(clientes, busca).slice(0, 30), [busca, clientes]);
 
   return (
     <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-4">

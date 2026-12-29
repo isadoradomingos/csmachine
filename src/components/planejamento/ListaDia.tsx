@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import IconeAgenda from "./IconeAgenda";
-import { CORES, horario, porOrdem, type Tarefa } from "./tipos";
+import { CORES, horario, porOrdem, type Central, type Tarefa } from "./tipos";
 
 // Tarefas de uma pessoa em um dia. Se for editável, aceita arrastar e soltar
 // (entre dias ou para mudar a posição) e marcar como concluída.
 // Reunião do Google Agenda só muda de posição dentro do dia: o dia e o horário vêm de lá.
-export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrastar, aoSoltar, aoAbrir, aoMarcar, children, className = "" }: {
+export default function ListaDia({ dia, tarefas, centrais, editavel, arrastando, aoArrastar, aoSoltar, aoAbrir, aoMarcar, children, className = "" }: {
   dia: string;
   tarefas: Tarefa[];
+  centrais: Record<string, Central>;
   editavel: boolean;
   arrastando: string | null;
   aoArrastar: (id: string | null) => void;
@@ -90,6 +92,17 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
                 <span className={`block text-sm break-words ${t.feito ? "line-through text-gray-500" : "text-gray-800"}`}>{t.titulo}</span>
                 {t.descricao && <span className="block text-xs text-gray-500 mt-0.5 line-clamp-2 break-words">{t.descricao}</span>}
               </button>
+              {t.centrais.some(id => centrais[id]) && (
+                <ul className="mt-1 flex flex-wrap gap-1">
+                  {t.centrais.map(id => centrais[id]).filter(c => !!c).map(c => (
+                    <li key={c.id} className="max-w-full">
+                      <Link href={`/clients/${c.id}`} draggable={false} title={`Abrir o perfil: ${[c.bandeira, c.marca].filter(Boolean).join(" · ")}`} className="block truncate rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700 hover:border-blue-400 hover:underline">
+                        {c.bandeira || c.marca}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {t.link && (
                 <a href={t.link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-blue-600 hover:underline">
                   Entrar na reunião
