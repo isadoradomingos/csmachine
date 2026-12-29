@@ -5,6 +5,8 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin, usuarioLogado } from "@/lib/adminApi";
 import { enviarSugestaoProduto, ErroProduto } from "@/lib/monday/produto";
 
+const TRAVA_MS = 2 * 60_000;
+
 export async function POST(request: Request) {
   const user = await usuarioLogado(request);
   if (!user) return NextResponse.json({ error: "Faça login novamente." }, { status: 401 });
@@ -17,11 +19,17 @@ export async function POST(request: Request) {
     supabaseAdmin.from("resumos_preferencias").select("discord").eq("user_id", user.id).maybeSingle(),
   ]);
   if (!s) return NextResponse.json({ error: "Sugestão não encontrada." }, { status: 404 });
-  if (s.status !== "pendente") return NextResponse.json({ error: "Esta sugestão já foi enviada." }, { status: 409 });
+  // "enviando" há mais de 2 min = envio interrompido no meio (queda, aba fechada): pode tentar de novo.
+  const interrompida = s.status === "enviando" && (!s.enviada_em || Date.now() - new Date(s.enviada_em).getTime() > TRAVA_MS);
+  if (s.status === "enviada") return NextResponse.json({ error: "Esta sugestão já foi enviada." }, { status: 409 });
+  if (s.status !== "pendente" && !interrompida) return NextResponse.json({ error: "Esta sugestão já está sendo enviada." }, { status: 409 });
 
   // Trava antes de enviar: evita registro duplicado com dois cliques ou duas abas.
-  const { data: travada } = await supabaseAdmin.from("resumos_sugestoes")
-    .update({ status: "enviando" }).eq("id", id).eq("status", "pendente").select("id");
+  // Enquanto "enviando", enviada_em guarda a hora da trava.
+  let trava = supabaseAdmin.from("resumos_sugestoes")
+    .update({ status: "enviando", enviada_em: new Date().toISOString() }).eq("id", id).eq("status", s.status);
+  if (interrompida) trava = s.enviada_em ? trava.eq("enviada_em", s.enviada_em) : trava.is("enviada_em", null);
+  const { data: travada } = await trava.select("id");
   if (!travada?.length) return NextResponse.json({ error: "Esta sugestão já está sendo enviada." }, { status: 409 });
 
   try {
@@ -34,7 +42,7 @@ export async function POST(request: Request) {
     console.info(`[resumos] sugestão enviada ao Produto (item ${itemId})`);
     return NextResponse.json({ ok: true });
   } catch (err) {
-    await supabaseAdmin.from("resumos_sugestoes").update({ status: "pendente" }).eq("id", id);
+    await supabaseAdmin.from("resumos_sugestoes").update({ status: "pendente", enviada_em: null }).eq("id", id);
     if (err instanceof ErroProduto) return NextResponse.json({ error: err.message }, { status: 400 });
     console.error(`[resumos] envio ao Produto: ${err instanceof Error ? err.message : err}`);
     return NextResponse.json({ error: "Não foi possível enviar ao Produto agora." }, { status: 502 });

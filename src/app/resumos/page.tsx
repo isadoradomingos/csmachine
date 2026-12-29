@@ -33,9 +33,28 @@ const fmtData = (iso: string | null) => iso ? new Date(iso).toLocaleString("pt-B
 const mesDe = (iso: string | null) => (iso ? iso.slice(0, 7) : "");
 const rotuloMes = (m: string) => { const [a, n] = m.split("-"); return `${["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][+n - 1]}/${a}`; };
 
-function useAdiado<T extends unknown[]>(fn: (...a: T) => void, ms = 700) {
+// Junta as edições por registro e grava tudo junto depois de uma pausa na digitação.
+// Mudar outro campo (ou outro resumo) antes da gravação não descarta a edição anterior.
+function useGravacaoAdiada<C extends object>(gravar: (id: string, campos: C) => void, ms = 700) {
+  const fila = useRef(new Map<string, C>());
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
-  return useCallback((...a: T) => { if (t.current) clearTimeout(t.current); t.current = setTimeout(() => fn(...a), ms); }, [fn, ms]);
+  const descarregar = useCallback(() => {
+    if (t.current) { clearTimeout(t.current); t.current = null; }
+    const itens = [...fila.current];
+    fila.current.clear();
+    for (const [id, campos] of itens) gravar(id, campos);
+  }, [gravar]);
+  const agendar = useCallback((id: string, campos: C) => {
+    fila.current.set(id, { ...(fila.current.get(id) ?? ({} as C)), ...campos });
+    if (t.current) clearTimeout(t.current);
+    t.current = setTimeout(descarregar, ms);
+  }, [descarregar, ms]);
+  // Fechar ou trocar de página não perde o que ainda estava na fila.
+  useEffect(() => {
+    window.addEventListener("pagehide", descarregar);
+    return () => { window.removeEventListener("pagehide", descarregar); descarregar(); };
+  }, [descarregar]);
+  return { agendar, descarregar };
 }
 
 function Copiar({ texto, rotulo = "Copiar" }: { texto: string; rotulo?: string }) {
@@ -66,6 +85,7 @@ export default function Resumos() {
   const [carregando, setCarregando] = useState(true);
   const [atualizando, setAtualizando] = useState(false);
   const [precisaConectar, setPrecisaConectar] = useState(false);
+  const [semAcesso, setSemAcesso] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [busca, setBusca] = useState("");
   const [mes, setMes] = useState("");
@@ -89,9 +109,10 @@ export default function Resumos() {
     setAtualizando(true);
     const res = await fetchAdmin("/api/resumos/sincronizar", {}).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
-    if (res?.status === 409) setPrecisaConectar(true);
+    if (res?.status === 409) { setPrecisaConectar(true); setSemAcesso(false); }
+    else if (res?.status === 403 && j.semAcesso) { setSemAcesso(true); setPrecisaConectar(false); }
     else if (res?.ok) {
-      setPrecisaConectar(false); setRegras(j.regras ?? []); setPlanilhaUrl(j.planilhaUrl ?? "");
+      setPrecisaConectar(false); setSemAcesso(false); setRegras(j.regras ?? []); setPlanilhaUrl(j.planilhaUrl ?? "");
       if (!silencioso) setAviso({ ok: true, texto: j.resumos ? `${j.resumos} resumo(s) novo(s).` : "Nenhum resumo novo." });
     } else if (!silencioso) setAviso({ ok: false, texto: j.error ?? "Não foi possível atualizar agora." });
     await carregarBanco(userId);
@@ -103,6 +124,17 @@ export default function Resumos() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push("/login"); return; }
       setEu(user.id);
+      const retorno = new URLSearchParams(window.location.search).get("agenda");
+      if (retorno) {
+        const textos: Record<string, { ok: boolean; texto: string }> = {
+          ok: { ok: true, texto: "Google reconectado." },
+          negado: { ok: false, texto: "O Google não foi autorizado. Na tela do Google, marque todas as permissões." },
+          conta: { ok: false, texto: "Use a mesma conta Google do seu e-mail do CRM." },
+          erro: { ok: false, texto: "Não foi possível reconectar o Google. Tente de novo." },
+        };
+        setAviso(textos[retorno] ?? null);
+        window.history.replaceState(null, "", "/resumos");
+      }
       await carregarBanco(user.id);
       setCarregando(false);
       atualizar(user.id, true);
@@ -110,7 +142,7 @@ export default function Resumos() {
   }, [router, carregarBanco, atualizar]);
 
   async function conectarGoogle() {
-    const res = await fetchAdmin("/api/agenda/conectar", {}).catch(() => null);
+    const res = await fetchAdmin("/api/agenda/conectar", { voltar: "/resumos" }).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
     if (j.url) window.location.href = j.url;
     else setAviso({ ok: false, texto: j.error ?? "Não foi possível abrir o Google agora." });
@@ -118,7 +150,7 @@ export default function Resumos() {
 
   const sugestoesDe = useCallback((id: string) => sugestoes.filter(s => s.resumo_id === id), [sugestoes]);
   const pendente = useCallback((r: Resumo) =>
-    !r.no_pipe || !r.enviado_cliente_em || sugestoesDe(r.id).some(s => s.status === "pendente"), [sugestoesDe]);
+    !r.no_pipe || !r.enviado_cliente_em || sugestoesDe(r.id).some(s => s.status !== "enviada"), [sugestoesDe]);
 
   const listaPendentes = resumos.filter(pendente);
   const meses = useMemo(() => [...new Set(resumos.map(r => mesDe(r.data_reuniao)).filter(Boolean))].sort().reverse(), [resumos]);
@@ -129,22 +161,24 @@ export default function Resumos() {
   const resumoAberto = resumos.find(r => r.id === aberto) ?? null;
 
   // ---- gravações (só os campos que o analista pode mudar) ----
-  const salvarResumo = useAdiado(async (id: string, campos: Partial<Resumo>) => {
+  const gravarResumo = useCallback(async (id: string, campos: Partial<Resumo>) => {
     const { error } = await supabase.from("resumos_reunioes").update(campos).eq("id", id);
-    if (error) setAviso({ ok: false, texto: "Não foi possível salvar a alteração." });
-  });
-  const salvarSugestao = useAdiado(async (id: string, campos: Partial<Sugestao>) => {
+    if (error) setAviso({ ok: false, texto: "Não foi possível salvar a alteração. Recarregue a página e confira." });
+  }, []);
+  const gravarSugestao = useCallback(async (id: string, campos: Partial<Sugestao>) => {
     const { error } = await supabase.from("resumos_sugestoes").update(campos).eq("id", id);
-    if (error) setAviso({ ok: false, texto: "Não foi possível salvar a sugestão." });
-  });
+    if (error) setAviso({ ok: false, texto: "Não foi possível salvar a sugestão. Recarregue a página e confira." });
+  }, []);
+  const filaResumo = useGravacaoAdiada(gravarResumo);
+  const filaSugestao = useGravacaoAdiada(gravarSugestao);
   function mudarResumo(id: string, campos: Partial<Resumo>, adiar = true) {
     setResumos(rs => rs.map(r => (r.id === id ? { ...r, ...campos } : r)));
-    if (adiar) salvarResumo(id, campos);
-    else supabase.from("resumos_reunioes").update(campos).eq("id", id).then(({ error }) => error && setAviso({ ok: false, texto: "Não foi possível salvar a alteração." }));
+    filaResumo.agendar(id, campos);
+    if (!adiar) filaResumo.descarregar();
   }
   function mudarSugestao(id: string, campos: Partial<Sugestao>) {
     setSugestoes(ss => ss.map(s => (s.id === id ? { ...s, ...campos } : s)));
-    salvarSugestao(id, campos);
+    filaSugestao.agendar(id, campos);
   }
   async function salvarPref(nova: Preferencias) {
     setPref(nova);
@@ -158,7 +192,8 @@ export default function Resumos() {
   async function enviarProduto(s: Sugestao) {
     if (confirmar !== s.id) { setConfirmar(s.id); setTimeout(() => setConfirmar(c => (c === s.id ? null : c)), 5000); return; }
     setConfirmar(null); setEnviando(s.id);
-    await new Promise(r => setTimeout(r, 800)); // dá tempo da última edição ser salva
+    filaSugestao.descarregar(); // grava a última edição antes de enviar
+    await new Promise(r => setTimeout(r, 800));
     const res = await fetchAdmin("/api/resumos/produto", { id: s.id }).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
     if (res?.ok) { setSugestoes(ss => ss.map(x => (x.id === s.id ? { ...x, status: "enviada", enviada_em: new Date().toISOString() } : x))); setAviso({ ok: true, texto: "Sugestão registrada no formulário do Produto." }); }
@@ -179,7 +214,7 @@ export default function Resumos() {
             <span className="flex flex-wrap gap-1.5 mt-1.5">
               <Etiqueta ok={r.no_pipe} sim="No Pipe" nao="Falta o Pipe" />
               <Etiqueta ok={!!r.enviado_cliente_em} sim="Enviado ao cliente" nao="Falta enviar ao cliente" />
-              {ss.length > 0 && <Etiqueta ok={!ss.some(s => s.status === "pendente")} sim={`${ss.length} sugestão(ões) enviada(s)`} nao={`${ss.filter(s => s.status === "pendente").length} sugestão(ões) para o Produto`} />}
+              {ss.length > 0 && <Etiqueta ok={ss.every(s => s.status === "enviada")} sim={`${ss.length} sugestão(ões) enviada(s)`} nao={`${ss.filter(s => s.status !== "enviada").length} sugestão(ões) para o Produto`} />}
             </span>
           </span>
         </button>
@@ -227,13 +262,17 @@ export default function Resumos() {
           {ss.length === 0 && <p className="text-sm text-gray-500">Nenhum pedido do cliente nesta reunião.</p>}
           {ss.map((s, i) => {
             const travada = s.status !== "pendente";
+            // "enviando" há mais de 2 min: o envio foi interrompido no meio e pode ser repetido.
+            const interrompida = s.status === "enviando" && (!s.enviada_em || Date.now() - new Date(s.enviada_em).getTime() > 120_000);
             return (
               <div key={s.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="text-sm text-gray-900">Sugestão {i + 1}</strong>
                   {s.status === "enviada"
                     ? <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Enviada ao Produto {s.enviada_em ? `em ${fmtData(s.enviada_em)}` : ""}</span>
-                    : <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">Aguardando seu OK</span>}
+                    : s.status === "enviando"
+                      ? <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">{interrompida ? "Envio interrompido" : "Enviando..."}</span>
+                      : <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">Aguardando seu OK</span>}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <label className="text-xs text-gray-500">Tipo<select disabled={travada} className={`${CAMPO} mt-1`} value={s.tipo ?? ""} onChange={e => mudarSugestao(s.id, { tipo: e.target.value })}>{TIPOS.map(t => <option key={t}>{t}</option>)}</select></label>
@@ -251,8 +290,14 @@ export default function Resumos() {
                       {enviando === s.id ? "Enviando..." : confirmar === s.id ? "Confirmar envio ao Produto" : "Enviar ao Produto"}
                     </button>
                   )}
+                  {interrompida && (
+                    <button type="button" className={BOTAO} disabled={enviando === s.id} onClick={() => enviarProduto(s)}>
+                      {enviando === s.id ? "Enviando..." : confirmar === s.id ? "Confirmar novo envio" : "Tentar enviar de novo"}
+                    </button>
+                  )}
                   <Copiar texto={`Pedido: ${s.pedido ?? ""}\n\nMotivo: ${s.motivo ?? ""}`} rotulo="Copiar pedido e motivo" />
                 </div>
+                {interrompida && <p className="text-xs text-red-700">Antes de tentar de novo, vale conferir no quadro Requests - Geral se o pedido já não entrou, para não duplicar.</p>}
               </div>
             );
           })}
@@ -282,6 +327,11 @@ export default function Resumos() {
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 flex flex-wrap items-center gap-3">
               <span className="flex-1 min-w-[240px]">Para trazer os resumos, o CRM precisa ler a planilha de resumos com a sua conta Google. Reconecte o Google uma vez (a autorização agora inclui ler planilhas).</span>
               <button type="button" className={BOTAO} onClick={conectarGoogle}>Reconectar Google</button>
+            </div>
+          )}
+          {semAcesso && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Sua conta Google não tem acesso à planilha <b>Resumos CS (CRM)</b>. Peça a quem cuida dela para compartilhar com o seu e-mail da Gaudium e depois clique em Atualizar. Reconectar o Google não resolve este caso.
             </div>
           )}
           {aviso && <p className={`text-sm rounded-lg px-3 py-2 ${aviso.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{aviso.texto}</p>}
@@ -336,7 +386,7 @@ export default function Resumos() {
                       <p className="text-sm font-medium text-gray-900">{g.descricao || g.chave}</p>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 bg-fundo rounded-lg p-3">{g.valor}</p>
                     </div>
-                  )) : <Vazio texto={precisaConectar ? "Reconecte o Google para ver as regras." : "Carregando as regras da planilha..."} />}
+                  )) : <Vazio texto={precisaConectar ? "Reconecte o Google para ver as regras." : semAcesso ? "Sem acesso à planilha: peça o compartilhamento para ver as regras." : "Carregando as regras da planilha..."} />}
                 </div>
               )}
 

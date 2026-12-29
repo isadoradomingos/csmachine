@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin, usuarioLogado } from "@/lib/adminApi";
-import { ReconectarAgenda, SemPermissaoPlanilha } from "@/lib/agenda/google";
+import { ReconectarAgenda, SemAcessoPlanilha, SemPermissaoPlanilha } from "@/lib/agenda/google";
 import { importarResumos } from "@/lib/resumos/importar";
 
 export const maxDuration = 60;
@@ -21,6 +21,10 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof ReconectarAgenda || err instanceof SemPermissaoPlanilha) {
       return NextResponse.json({ conectar: true }, { status: 409 });
+    }
+    if (err instanceof SemAcessoPlanilha) {
+      console.warn(`[resumos] sem acesso à planilha: ${err.message}`);
+      return NextResponse.json({ semAcesso: true }, { status: 403 });
     }
     console.error(`[resumos] sincronizar: ${err instanceof Error ? err.message : err}`);
     return NextResponse.json({ error: "Não foi possível ler a planilha de resumos agora." }, { status: 502 });
