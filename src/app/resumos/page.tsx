@@ -10,12 +10,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { fetchAdmin } from "@/lib/fetchAdmin";
+import CentraisParecidas from "@/components/CentraisParecidas";
 import Pagina, { Abas, BOTAO, BOTAO_SECUNDARIO, TituloPagina } from "@/components/Pagina";
 
 type Resumo = {
   id: string; id_evento: string; data_reuniao: string | null; titulo: string | null; cliente: string | null;
   contato: string | null; codigo_central: string | null; operacao: string | null; fonte: string | null;
   pipe: string | null; whatsapp: string | null; link_evento: string | null; no_pipe: boolean; enviado_cliente_em: string | null;
+  codigo_pelo_nome?: boolean; // o resumo veio sem código e o banco achou a central pelo nome
 };
 type Sugestao = {
   id: string; resumo_id: string; tipo: string | null; pedido: string | null; motivo: string | null; operacao: string | null;
@@ -204,7 +206,7 @@ export default function Resumos() {
     if (!adiar) filaResumo.descarregar();
   }
   async function mudarCodigo(id: string, codigo_central: string) {
-    setResumos(rs => rs.map(r => (r.id === id ? { ...r, codigo_central } : r)));
+    setResumos(rs => rs.map(r => (r.id === id ? { ...r, codigo_central, codigo_pelo_nome: false } : r)));
     filaResumo.descarregar();
     await gravarResumo(id, { codigo_central });
     await carregarPerfis();
@@ -245,6 +247,7 @@ export default function Resumos() {
             <span className="block font-medium text-gray-900 group-hover:text-blue-600 truncate">{r.cliente || r.titulo}{r.codigo_central ? ` · ${r.codigo_central}` : ""}</span>
             <span className="block text-xs text-gray-500 truncate">{r.titulo}</span>
             <span className="flex flex-wrap gap-1.5 mt-1.5">
+              {(!r.codigo_central || r.codigo_pelo_nome) && <Etiqueta ok={false} sim="" nao={r.codigo_central ? "Confira a central" : "Falta a central"} />}
               <Etiqueta ok={r.no_pipe} sim="No Pipe" nao="Falta o Pipe" />
               <Etiqueta ok={!!r.enviado_cliente_em} sim="Enviado ao cliente" nao="Falta enviar ao cliente" />
               {ss.length > 0 && <Etiqueta ok={ss.every(s => s.status === "enviada")} sim={`${ss.length} sugestão(ões) enviada(s)`} nao={`${ss.filter(s => s.status !== "enviada").length} sugestão(ões) para o Produto`} />}
@@ -266,11 +269,22 @@ export default function Resumos() {
         />
         <div className="flex flex-wrap gap-3">
           <label className="text-sm text-gray-600">Cliente <input className={`${CAMPO} mt-1 w-64`} value={r.cliente ?? ""} onChange={e => mudarResumo(r.id, { cliente: e.target.value })} /></label>
-          <label className="text-sm text-gray-600">Código da central <CampoCodigo key={r.id} valor={r.codigo_central ?? ""} aoMudar={v => mudarCodigo(r.id, v)} /></label>
+          <label className="text-sm text-gray-600">Código da central <CampoCodigo key={`${r.id}-${r.codigo_central}`} valor={r.codigo_central ?? ""} aoMudar={v => mudarCodigo(r.id, v)} /></label>
         </div>
+        {r.codigo_pelo_nome && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <span className="flex-1 min-w-[240px]">Central identificada pelo nome, porque o resumo veio sem código. Confira se é a {r.codigo_central} mesmo; se não for, corrija o código acima.</span>
+            <button type="button" className={BOTAO_SECUNDARIO} onClick={() => mudarCodigo(r.id, r.codigo_central ?? "")}>Está certo</button>
+          </div>
+        )}
         {noPerfil[r.id]
           ? <p className="text-sm text-gray-600">O registro do Pipe está no perfil do cliente. <Link href={noPerfil[r.id]} className="text-blue-600 hover:underline">Ver no perfil</Link></p>
-          : <p className="text-sm text-amber-700">{r.codigo_central ? "Este resumo não está no perfil do cliente. Confira se o código da central está certo." : "Informe o código da central para levar este resumo ao perfil do cliente."}</p>}
+          : (
+            <div className="space-y-3">
+              <p className="text-sm text-amber-700">{r.codigo_central ? "Este resumo não está no perfil do cliente. Confira se o código da central está certo ou escolha a central abaixo." : "Escolha a central para levar este resumo ao perfil do cliente."}</p>
+              <CentraisParecidas key={r.id} nome={r.cliente ?? ""} aoEscolher={codigo => mudarCodigo(r.id, codigo)} />
+            </div>
+          )}
 
         <section className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
           <h2 className="font-medium text-gray-900">Registro do Pipe</h2>
