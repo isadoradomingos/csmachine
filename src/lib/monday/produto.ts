@@ -63,7 +63,8 @@ export async function enviarSugestaoProduto(s: SugestaoProduto): Promise<string>
   const erro = validarSugestao(s);
   if (erro) throw new ErroProduto(erro);
 
-  const token = process.env.MONDAY_PRODUTO_TOKEN;
+  // Usa um token próprio se existir; senão, o mesmo token já cadastrado para o painel de bugs.
+  const token = process.env.MONDAY_PRODUTO_TOKEN || process.env.MONDAY_API_TOKEN;
   const board = process.env.MONDAY_PRODUTO_BOARD_ID;
   if (!token || !board || !/^\d+$/.test(board)) throw new ErroProduto("O envio ao Produto ainda não está configurado.");
 
