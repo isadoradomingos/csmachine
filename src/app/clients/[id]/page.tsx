@@ -41,6 +41,7 @@ type Contact = {
   canal: string;
   percepcao?: string | null;
   user_id?: string | null; // quem registrou (contatos antigos não têm)
+  resumo_id?: string | null; // veio sozinho dos Resumos de reuniões
 };
 
 type AuditLog = {
@@ -953,6 +954,11 @@ export default function ClientPage() {
                               </span>
                             )}
                             {c.percepcao && <EtiquetaPercepcao value={c.percepcao as Percepcao} />}
+                            {c.resumo_id && (
+                              <span title="Registro do Pipe trazido de Resumos de reuniões" className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                                Resumo automático
+                              </span>
+                            )}
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
                             <span className="text-xs text-gray-400">{dataBr(c.date)}</span>

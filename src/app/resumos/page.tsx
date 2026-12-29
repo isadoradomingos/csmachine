@@ -6,6 +6,7 @@
 // O analista revisa, copia o registro do Pipe e a mensagem do cliente e envia as sugestões ao Produto.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { fetchAdmin } from "@/lib/fetchAdmin";
@@ -66,6 +67,15 @@ function Copiar({ texto, rotulo = "Copiar" }: { texto: string; rotulo?: string }
   );
 }
 
+// Só grava ao sair do campo: um código pela metade poderia levar o resumo ao perfil de outro cliente.
+function CampoCodigo({ valor, aoMudar }: { valor: string; aoMudar: (v: string) => void }) {
+  const [v, setV] = useState(valor);
+  return (
+    <input inputMode="numeric" className={`${CAMPO} mt-1 w-36`} value={v} onChange={e => setV(e.target.value.replace(/\D/g, ""))}
+      onBlur={() => { if (v !== valor) aoMudar(v); }} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+  );
+}
+
 function Contador({ n, max }: { n: number; max?: number }) {
   return <span className={`text-xs tabular-nums ${max && n > max ? "text-red-600 font-medium" : "text-gray-400"}`}>{n}{max ? ` / ${max}` : ""} caracteres</span>;
 }
@@ -80,6 +90,7 @@ export default function Resumos() {
   const [nomes, setNomes] = useState<Record<string, string>>({});
   const [pref, setPref] = useState<Preferencias>({ compartilhar: false, discord: "", link_tarefa: "" });
   const [regras, setRegras] = useState<Regra[]>([]);
+  const [noPerfil, setNoPerfil] = useState<Record<string, string>>({}); // id do resumo → endereço do contato no perfil do cliente
   const [planilhaUrl, setPlanilhaUrl] = useState("");
   const [aberto, setAberto] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -90,6 +101,13 @@ export default function Resumos() {
   const [busca, setBusca] = useState("");
   const [mes, setMes] = useState("");
 
+  // O banco leva cada resumo ao perfil do cliente (db/resumos_no_perfil.sql); aqui só lemos para onde foi.
+  const carregarPerfis = useCallback(async () => {
+    const { data } = await supabase.from("client_contacts").select("id, client_id, resumo_id")
+      .not("resumo_id", "is", null).order("date", { ascending: false }).limit(1000);
+    setNoPerfil(Object.fromEntries((data ?? []).map(c => [c.resumo_id, `/clients/${c.client_id}?contato=${c.id}`])));
+  }, []);
+
   const carregarBanco = useCallback(async (userId: string) => {
     const [r, s, e, p, n] = await Promise.all([
       supabase.from("resumos_reunioes").select("*").order("data_reuniao", { ascending: false }).limit(1000),
@@ -97,13 +115,14 @@ export default function Resumos() {
       supabase.from("resumos_equipe").select("*").neq("user_id", userId).order("data_reuniao", { ascending: false }).limit(500),
       supabase.from("resumos_preferencias").select("compartilhar, discord, link_tarefa").eq("user_id", userId).maybeSingle(),
       supabase.from("profiles").select("id, full_name"),
+      carregarPerfis(),
     ]);
     setResumos((r.data ?? []) as Resumo[]);
     setSugestoes((s.data ?? []) as Sugestao[]);
     setEquipe((e.data ?? []) as DaEquipe[]);
     if (p.data) setPref({ compartilhar: !!p.data.compartilhar, discord: p.data.discord ?? "", link_tarefa: p.data.link_tarefa ?? "" });
     setNomes(Object.fromEntries((n.data ?? []).map(x => [x.id, x.full_name ?? "Colega"])));
-  }, []);
+  }, [carregarPerfis]);
 
   const atualizar = useCallback(async (userId: string, silencioso = false) => {
     setAtualizando(true);
@@ -184,6 +203,12 @@ export default function Resumos() {
     filaResumo.agendar(id, campos);
     if (!adiar) filaResumo.descarregar();
   }
+  async function mudarCodigo(id: string, codigo_central: string) {
+    setResumos(rs => rs.map(r => (r.id === id ? { ...r, codigo_central } : r)));
+    filaResumo.descarregar();
+    await gravarResumo(id, { codigo_central });
+    await carregarPerfis();
+  }
   function mudarSugestao(id: string, campos: Partial<Sugestao>) {
     setSugestoes(ss => ss.map(s => (s.id === id ? { ...s, ...campos } : s)));
     filaSugestao.agendar(id, campos);
@@ -241,8 +266,11 @@ export default function Resumos() {
         />
         <div className="flex flex-wrap gap-3">
           <label className="text-sm text-gray-600">Cliente <input className={`${CAMPO} mt-1 w-64`} value={r.cliente ?? ""} onChange={e => mudarResumo(r.id, { cliente: e.target.value })} /></label>
-          <label className="text-sm text-gray-600">Código da central <input inputMode="numeric" className={`${CAMPO} mt-1 w-36`} value={r.codigo_central ?? ""} onChange={e => mudarResumo(r.id, { codigo_central: e.target.value.replace(/\D/g, "") })} /></label>
+          <label className="text-sm text-gray-600">Código da central <CampoCodigo key={r.id} valor={r.codigo_central ?? ""} aoMudar={v => mudarCodigo(r.id, v)} /></label>
         </div>
+        {noPerfil[r.id]
+          ? <p className="text-sm text-gray-600">O registro do Pipe está no perfil do cliente. <Link href={noPerfil[r.id]} className="text-blue-600 hover:underline">Ver no perfil</Link></p>
+          : <p className="text-sm text-amber-700">{r.codigo_central ? "Este resumo não está no perfil do cliente. Confira se o código da central está certo." : "Informe o código da central para levar este resumo ao perfil do cliente."}</p>}
 
         <section className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
           <h2 className="font-medium text-gray-900">Registro do Pipe</h2>
@@ -373,7 +401,9 @@ export default function Resumos() {
                       <li key={r.id} className="py-3">
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                           <span className="text-xs text-gray-500 tabular-nums">{fmtData(r.data_reuniao)}</span>
-                          <span className="font-medium text-gray-900">{r.cliente || r.titulo}{r.codigo_central ? ` · ${r.codigo_central}` : ""}</span>
+                          {noPerfil[r.id]
+                            ? <Link href={noPerfil[r.id]} title="Ver no perfil do cliente" className="font-medium text-gray-900 hover:text-blue-600 hover:underline">{r.cliente || r.titulo}{r.codigo_central ? ` · ${r.codigo_central}` : ""}</Link>
+                            : <span className="font-medium text-gray-900">{r.cliente || r.titulo}{r.codigo_central ? ` · ${r.codigo_central}` : ""}</span>}
                           <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">{nomes[r.user_id] ?? "Colega"}</span>
                         </div>
                         {r.pipe && <details className="mt-1"><summary className="text-sm text-blue-600 cursor-pointer">Ver registro do Pipe</summary><p className="mt-2 whitespace-pre-wrap text-sm text-gray-700 bg-fundo rounded-lg p-3">{r.pipe}</p></details>}
@@ -423,7 +453,7 @@ function Configuracoes({ pref, salvar }: { pref: Preferencias; salvar: (p: Prefe
       </label>
       <label className="flex items-start gap-2 text-sm text-gray-700">
         <input type="checkbox" className="mt-1" checked={p.compartilhar} onChange={e => setP({ ...p, compartilhar: e.target.checked })} />
-        <span>Compartilhar com a equipe o registro do Pipe das minhas reuniões (data, cliente, central e texto do Pipe). A mensagem ao cliente e as sugestões não são compartilhadas.</span>
+        <span>Mostrar minhas reuniões na aba Equipe (data, cliente, central e texto do Pipe). O registro do Pipe vai para o perfil do cliente mesmo com esta opção desligada. A mensagem ao cliente e as sugestões não são compartilhadas.</span>
       </label>
       <button type="submit" className={BOTAO}>Salvar</button>
     </form>
