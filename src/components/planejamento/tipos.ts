@@ -41,3 +41,16 @@ export type CamposTarefa = Pick<Tarefa, "titulo" | "data" | "descricao" | "feito
 export type Pessoa = { id: string; full_name: string; area_id: string | null };
 
 export const porOrdem = (a: Tarefa, b: Tarefa) => a.ordem - b.ordem || a.created_at.localeCompare(b.created_at);
+
+// O que gravar para o item ficar na posição pedida entre os outros do dia (já em ordem).
+// Quase sempre muda só ele. Reuniões no mesmo horário têm a mesma ordem: as que ficam depois dele andam junto.
+export function posicionar(id: string, outras: Pick<Tarefa, "id" | "ordem">[], posicao: number): { id: string; ordem: number }[] {
+  const antes = outras[posicao - 1]?.ordem;
+  if (antes === undefined) return [{ id, ordem: outras.length ? outras[0].ordem - 1 : 1 }];
+  let fim = posicao;
+  while (fim < outras.length && outras[fim].ordem <= antes) fim++;
+  const mudar = [id, ...outras.slice(posicao, fim).map(t => t.id)];
+  const depois = outras[fim]?.ordem ?? antes + mudar.length + 1;
+  const passo = (depois - antes) / (mudar.length + 1);
+  return mudar.map((m, i) => ({ id: m, ordem: antes + passo * (i + 1) }));
+}

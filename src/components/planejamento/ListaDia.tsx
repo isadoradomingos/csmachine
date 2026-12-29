@@ -6,7 +6,7 @@ import { CORES, horario, porOrdem, type Tarefa } from "./tipos";
 
 // Tarefas de uma pessoa em um dia. Se for editável, aceita arrastar e soltar
 // (entre dias ou para mudar a posição) e marcar como concluída.
-// Reunião do Google Agenda não se arrasta: o dia e o horário vêm de lá.
+// Reunião do Google Agenda só muda de posição dentro do dia: o dia e o horário vêm de lá.
 export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrastar, aoSoltar, aoAbrir, aoMarcar, children, className = "" }: {
   dia: string;
   tarefas: Tarefa[];
@@ -23,7 +23,9 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
   const lista = tarefas.filter(t => t.data === dia).sort(porOrdem);
   // A posição conta só as outras tarefas (sem a que está sendo arrastada).
   const outras = lista.filter(t => t.id !== arrastando);
-  const mostrar = editavel && arrastando !== null ? posicao : null;
+  const movida = tarefas.find(t => t.id === arrastando);
+  const aceita = editavel && !!movida && (!movida.google_evento_id || movida.data === dia);
+  const mostrar = aceita ? posicao : null;
 
   function posicaoDoMouse(e: React.DragEvent<HTMLDivElement>) {
     const cartoes = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-tarefa]")].filter(c => c.dataset.tarefa !== arrastando);
@@ -41,7 +43,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
       data-dia={dia}
       className={`flex flex-col gap-2 rounded-xl transition-colors ${mostrar !== null ? "bg-blue-50" : ""} ${className}`}
       onDragOver={e => {
-        if (!editavel || !arrastando) return;
+        if (!aceita) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         setPosicao(posicaoDoMouse(e));
@@ -50,7 +52,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPosicao(null);
       }}
       onDrop={e => {
-        if (!editavel || !arrastando) return;
+        if (!aceita) return;
         e.preventDefault();
         const p = posicaoDoMouse(e);
         setPosicao(null);
@@ -62,7 +64,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
           {mostrar !== null && outras[mostrar]?.id === t.id && linha}
           <div
             data-tarefa={t.id}
-            draggable={editavel && !t.google_evento_id}
+            draggable={editavel}
             onDragStart={e => {
               e.dataTransfer.setData("text/plain", t.titulo);
               e.dataTransfer.effectAllowed = "move";
@@ -70,7 +72,7 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
               setTimeout(() => aoArrastar(t.id), 0);
             }}
             onDragEnd={() => { setPosicao(null); aoArrastar(null); }}
-            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 shadow-sm transition ${t.cor ? `border-l-4 hover:shadow-md ${CORES[t.cor].cartao}` : "border-slate-200 bg-cartao hover:border-blue-300"} ${editavel && !t.google_evento_id ? "cursor-grab active:cursor-grabbing" : ""} ${arrastando === t.id ? "opacity-40" : ""}`}
+            className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 shadow-sm transition ${t.cor ? `border-l-4 hover:shadow-md ${CORES[t.cor].cartao}` : "border-slate-200 bg-cartao hover:border-blue-300"} ${editavel ? "cursor-grab active:cursor-grabbing" : ""} ${arrastando === t.id ? "opacity-40" : ""}`}
           >
             {(editavel || t.feito) && (
               <input
@@ -94,6 +96,13 @@ export default function ListaDia({ dia, tarefas, editavel, arrastando, aoArrasta
                 </a>
               )}
             </div>
+            {editavel && (
+              <span title="Arraste para mudar a ordem" aria-hidden="true" className="-mr-1 mt-0.5 shrink-0 text-gray-400">
+                <svg viewBox="0 0 8 16" className="h-4 w-2" fill="currentColor">
+                  {[3, 8, 13].map(y => <g key={y}><circle cx="2" cy={y} r="1.1" /><circle cx="6" cy={y} r="1.1" /></g>)}
+                </svg>
+              </span>
+            )}
           </div>
         </div>
       ))}

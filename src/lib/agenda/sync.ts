@@ -80,6 +80,14 @@ export async function sincronizarAgenda(userId: string, segunda: string, semanas
     eventos.filter(e => confirmado(e) && !ehPausa(e.summary)).flatMap(e => paraItens(e, dailies.has(e.id), userId, segunda, ate)).map(n => [n.item.google_evento_id, n] as const)
   );
 
+  // A posição que a pessoa escolheu no dia vale enquanto o dia e o horário da reunião não mudarem.
+  const existentes = conferir(await supabaseAdmin.from("planejamento_itens").select("id, google_evento_id, data, hora, ordem")
+    .eq("user_id", userId).not("google_evento_id", "is", null).gte("data", segunda).lt("data", ate)) ?? [];
+  for (const x of existentes) {
+    const item = novos.get(x.google_evento_id)?.item;
+    if (item && item.data === x.data && item.hora === x.hora) item.ordem = x.ordem;
+  }
+
   const gravados = novos.size
     ? conferir(await supabaseAdmin.from("planejamento_itens")
         .upsert([...novos.values()].map(n => n.item), { onConflict: "user_id,google_evento_id" })
@@ -99,8 +107,6 @@ export async function sincronizarAgenda(userId: string, segunda: string, semanas
   if (antigos.length) conferir(await supabaseAdmin.from("planejamento_privado").delete().in("item_id", antigos));
 
   // Canceladas, recusadas, pausas (almoço, intervalo) ou movidas para fora do período saem do planejamento.
-  const existentes = conferir(await supabaseAdmin.from("planejamento_itens").select("id, google_evento_id")
-    .eq("user_id", userId).not("google_evento_id", "is", null).gte("data", segunda).lt("data", ate)) ?? [];
   const sobrando = existentes.filter(x => !novos.has(x.google_evento_id)).map(x => x.id);
   if (sobrando.length) conferir(await supabaseAdmin.from("planejamento_itens").delete().in("id", sobrando));
 

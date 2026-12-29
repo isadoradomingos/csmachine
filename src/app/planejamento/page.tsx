@@ -11,7 +11,7 @@ import ListaDia from "@/components/planejamento/ListaDia";
 import BarraAgenda from "@/components/planejamento/BarraAgenda";
 import BotaoCheckout from "@/components/planejamento/BotaoCheckout";
 import ModalTarefa from "@/components/planejamento/ModalTarefa";
-import { porOrdem, type CamposTarefa, type Conexao, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
+import { porOrdem, posicionar, type CamposTarefa, type Conexao, type Pessoa, type Tarefa } from "@/components/planejamento/tipos";
 
 const COLUNAS = "id, user_id, data, titulo, descricao, feito, ordem, cor, google_evento_id, recorrente, privado, oculto, hora, hora_fim, created_at";
 const INTERVALO_AGENDA = 60_000; // não lê a mesma semana da agenda mais de uma vez por minuto
@@ -210,16 +210,11 @@ export default function PlanejamentoPage() {
   function soltar(dia: string, posicao: number) {
     const tarefa = tarefas.find(t => t.id === arrastando);
     setArrastando(null);
-    if (!tarefa || tarefa.user_id !== eu || tarefa.google_evento_id) return;
+    if (!tarefa || tarefa.user_id !== eu || (tarefa.google_evento_id && tarefa.data !== dia)) return;
     const outras = naTela.filter(t => t.user_id === eu && t.data === dia && t.id !== tarefa.id).sort(porOrdem);
-    const antes = outras[posicao - 1]?.ordem;
-    const depois = outras[posicao]?.ordem;
-    const ordem =
-      antes === undefined && depois === undefined ? 1
-      : antes === undefined ? depois! - 1
-      : depois === undefined ? antes + 1
-      : (antes + depois) / 2;
-    alterar(tarefa.id, { data: dia, ordem });
+    for (const { id, ordem } of posicionar(tarefa.id, outras, posicao)) {
+      alterar(id, id === tarefa.id && tarefa.data !== dia ? { data: dia, ordem } : { ordem });
+    }
   }
 
   const nomeDe = (id: string) => pessoas.find(p => p.id === id)?.full_name ?? "Alguém da equipe";
