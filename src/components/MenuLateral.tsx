@@ -101,6 +101,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
 
   const [aberto, setAberto] = useState(false); // celular
   const [recolhido, setRecolhido] = useState(false); // computador
+  const [grupoFechado, setGrupoFechado] = useState(false); // submenu "Ferramentas do CS"
   const [nome, setNome] = useState("");
   const [roles, setRoles] = useState<string[]>([]);
   const [area, setArea] = useState("");
@@ -108,6 +109,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRecolhido(document.documentElement.classList.contains("menu-recolhido"));
+    try { setGrupoFechado(localStorage.getItem("menu_ferramentas_fechado") === "1"); } catch {}
   }, []);
 
   useEffect(() => {
@@ -138,6 +140,12 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
     try { localStorage.setItem("menu_recolhido", novo ? "1" : "0"); } catch {}
   }
 
+  function alternarGrupo() {
+    const novo = !grupoFechado;
+    setGrupoFechado(novo);
+    try { localStorage.setItem("menu_ferramentas_fechado", novo ? "1" : "0"); } catch {}
+  }
+
   function irInicio() {
     setAberto(false);
     window.dispatchEvent(new Event(EVENTO_IR_INICIO));
@@ -153,6 +161,24 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
   }
 
   if (!temMenu) return <>{children}</>;
+
+  const linkMenu = (item: Item) => {
+    const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={item.href === "/dashboard" ? irInicio : () => setAberto(false)}
+        aria-current={ativo ? "page" : undefined}
+        aria-label={item.rotulo}
+        title={recolhido ? item.rotulo : undefined}
+        className={`${LINHA} ${ativo ? "bg-blue-50 text-blue-700 font-medium" : "text-gray-700 hover:bg-slate-100"}`}
+      >
+        <Icone>{item.icone}</Icone>
+        <span className={TEXTO}>{item.rotulo}</span>
+      </Link>
+    );
+  };
 
   const iniciais = nome ? nome.split(" ").filter(Boolean).map(n => n[0]).slice(0, 2).join("") : "?";
 
@@ -204,25 +230,29 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
         {/* Navegação */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-1">
           {ITENS.filter(i => !i.soAdmin || roles.includes("admin")).map((item, i, lista) => {
-            const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            // Título do grupo (ex.: "Ferramentas do CS") antes do primeiro item dele.
-            const titulo = item.grupo && item.grupo !== lista[i - 1]?.grupo ? item.grupo : null;
+            if (!item.grupo) return linkMenu(item);
+            // O submenu inteiro é desenhado no primeiro item do grupo.
+            if (lista[i - 1]?.grupo === item.grupo) return null;
             return (
-              <div key={item.href}>
-              {titulo && (
-                <p className={`px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 ${TEXTO}`}>{titulo}</p>
-              )}
-              <Link
-                href={item.href}
-                onClick={item.href === "/dashboard" ? irInicio : () => setAberto(false)}
-                aria-current={ativo ? "page" : undefined}
-                aria-label={item.rotulo}
-                title={recolhido ? item.rotulo : undefined}
-                className={`${LINHA} ${ativo ? "bg-blue-50 text-blue-700 font-medium" : "text-gray-700 hover:bg-slate-100"}`}
-              >
-                <Icone>{item.icone}</Icone>
-                <span className={TEXTO}>{item.rotulo}</span>
-              </Link>
+              <div key={item.grupo}>
+                {/* Com a barra recolhida só cabem os ícones: some o título e as páginas aparecem direto. */}
+                <button
+                  type="button"
+                  onClick={alternarGrupo}
+                  aria-expanded={!grupoFechado}
+                  className={`${LINHA} recolhido:lg:hidden text-gray-700 hover:bg-slate-100`}
+                >
+                  <Icone>
+                    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                  </Icone>
+                  <span className="flex-1 whitespace-nowrap">{item.grupo}</span>
+                  <svg className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${grupoFechado ? "" : "rotate-180"}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+                <div className={`mt-1 ml-5 pl-2 border-l border-slate-200 space-y-1 recolhido:lg:block recolhido:lg:m-0 recolhido:lg:p-0 recolhido:lg:border-0 ${grupoFechado ? "hidden" : ""}`}>
+                  {lista.filter(x => x.grupo === item.grupo).map(linkMenu)}
+                </div>
               </div>
             );
           })}
