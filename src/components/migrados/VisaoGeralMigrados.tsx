@@ -42,7 +42,7 @@ export default function VisaoGeralMigrados({ casos, corridas, linkLista, linkCas
           {ind.noRitmo} de {ind.ativos} ativos devem chegar a 80% do previsto
         </Kpi>
         <Kpi rotulo="Da venda à ativação" valor={fmtDias(ind.ciclo)}>mediana de {ind.nCiclo} clientes ativos</Kpi>
-        <Kpi rotulo="Clientes vendidos" valor={ind.vendidos}>{ind.ativos} ativos · {ind.onboarding} em onboarding</Kpi>
+        <Kpi rotulo="Clientes vendidos" valor={ind.vendidos}>{ind.ativos} ativos · {ind.onboarding} ainda não ativados</Kpi>
         <Kpi rotulo="Perdidos" valor={ind.perdidos} cor={ind.perdidos ? "text-red-600" : undefined}>
           {fmtPct(ind.pctPerdidos)} dos vendidos · {fmtNum(ind.previstoPerdido)} corridas/mês previstas
         </Kpi>
