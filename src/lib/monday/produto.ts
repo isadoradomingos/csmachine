@@ -18,14 +18,21 @@ const COLUNAS = {
   operacao: "dropdown_mm29nmat",
   central: "text_mm38rnj6",
   motivo: "long_text_mkqsm15e",
+  area: "dropdown_mkqsh7mz", // "Área da Gaudium": obrigatória no formulário
+  canal: "color_mkqskh4b", // coluna interna do Produto
 } as const;
+
+// Quadro "Requests - Geral" (o que o formulário alimenta) e o grupo onde o formulário põe os pedidos.
+const GRUPO_FORMULARIO = "group_mkqc82s0";
+const AREA_CS = 5; // CS/CO
+const CANAL_FORMULARIO_INTERNO = 0;
 
 export const TIPOS_PEDIDO: Record<string, number> = { "Sugestão de melhoria": 105, "Nova funcionalidade": 3 };
 export const QUEM_PEDE: Record<string, number> = { Cliente: 0, Lead: 3, "Parceiros ou fornecedores": 1, "Interno (Gaudium)": 2 };
 const OPERACOES: Record<string, number> = { Mobilidade: 4, Entregas: 1 };
 
-const CRIAR_ITEM = `mutation ($board: ID!, $nome: String!, $valores: JSON!) {
-  create_item(board_id: $board, item_name: $nome, column_values: $valores) { id }
+const CRIAR_ITEM = `mutation ($board: ID!, $grupo: String!, $nome: String!, $valores: JSON!) {
+  create_item(board_id: $board, group_id: $grupo, item_name: $nome, column_values: $valores) { id }
 }`;
 
 export type SugestaoProduto = {
@@ -46,7 +53,7 @@ export function validarSugestao(s: SugestaoProduto): string | null {
   if (!(s.tipo in TIPOS_PEDIDO)) return "Tipo de pedido inválido.";
   if (!(s.quemPede in QUEM_PEDE)) return "\"Quem pede\" inválido.";
   if (!(s.operacao in OPERACOES)) return "Operação inválida.";
-  if (s.quemPede === "Cliente" && !/^\d+$/.test(s.central.trim())) return "O formulário exige o código da central.";
+  if (!/^\d+$/.test(s.central.trim())) return "O formulário exige o código da central (só números).";
   if (!s.pedido.trim() || s.pedido.length > 255) return "O pedido precisa ter de 1 a 255 caracteres.";
   if (!s.motivo.trim() || s.motivo.length > 2000) return "O motivo precisa ter de 1 a 2000 caracteres.";
   return null;
@@ -67,12 +74,14 @@ export async function enviarSugestaoProduto(s: SugestaoProduto): Promise<string>
     [COLUNAS.operacao]: { ids: [OPERACOES[s.operacao]] },
     [COLUNAS.central]: s.central.trim(),
     [COLUNAS.motivo]: { text: s.motivo.trim() },
+    [COLUNAS.area]: { ids: [AREA_CS] },
+    [COLUNAS.canal]: { index: CANAL_FORMULARIO_INTERNO },
   };
 
   const resposta = await fetch(MONDAY_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: token },
-    body: JSON.stringify({ query: CRIAR_ITEM, variables: { board, nome: s.pedido.trim(), valores: JSON.stringify(valores) } }),
+    body: JSON.stringify({ query: CRIAR_ITEM, variables: { board, grupo: GRUPO_FORMULARIO, nome: s.pedido.trim(), valores: JSON.stringify(valores) } }),
     signal: AbortSignal.timeout(20_000),
     cache: "no-store",
   });
