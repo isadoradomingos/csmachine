@@ -141,6 +141,14 @@ export default function Resumos() {
     })();
   }, [router, carregarBanco, atualizar]);
 
+  // As 3 tarefas agendadas são iguais; para gerar na hora basta pedir ao Claude que rode uma delas.
+  function gerarAgora() {
+    const pedido = "Execute agora a minha tarefa agendada \"Resumos CS - meia hora (:02)\".";
+    navigator.clipboard.writeText(pedido).catch(() => {});
+    window.open("https://claude.ai/new", "_blank", "noopener");
+    setAviso({ ok: true, texto: "Pedido copiado. No Claude, cole (Ctrl+V) e envie. Em 1 ou 2 minutos, clique em Atualizar aqui." });
+  }
+
   async function conectarGoogle() {
     const res = await fetchAdmin("/api/agenda/conectar", { voltar: "/resumos" }).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
@@ -317,9 +325,7 @@ export default function Resumos() {
             titulo="Resumos de reuniões"
             descricao="O Claude resume suas reuniões de clientes a partir das anotações do Gemini, a cada 30 minutos em horário comercial. Revise, copie para o Pipe e para o cliente e envie as sugestões ao Produto."
             acoes={<>
-              {pref.link_tarefa
-                ? <a href={pref.link_tarefa} target="_blank" rel="noopener noreferrer" className={BOTAO_SECUNDARIO} title="Abre sua tarefa no Claude: clique em executar agora">Gerar agora no Claude ↗</a>
-                : <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setAba("config")}>Gerar agora no Claude</button>}
+              <button type="button" className={BOTAO_SECUNDARIO} onClick={gerarAgora} title="Copia o pedido e abre o Claude: é só colar e enviar">Gerar agora no Claude ↗</button>
               <button type="button" className={BOTAO} disabled={atualizando || !eu} onClick={() => eu && atualizar(eu)}>{atualizando ? "Atualizando..." : "Atualizar"}</button>
             </>}
           />
@@ -409,22 +415,17 @@ function Vazio({ texto }: { texto: string }) {
 
 function Configuracoes({ pref, salvar }: { pref: Preferencias; salvar: (p: Preferencias) => void }) {
   const [p, setP] = useState(pref);
-  const linkValido = !p.link_tarefa || /^https:\/\/claude\.ai\//.test(p.link_tarefa);
   return (
-    <form className="space-y-4 max-w-xl" onSubmit={e => { e.preventDefault(); if (linkValido) salvar(p); }}>
+    <form className="space-y-4 max-w-xl" onSubmit={e => { e.preventDefault(); salvar(p); }}>
       <label className="block text-sm text-gray-700">Seu nome e sobrenome no Discord
         <input className={`${CAMPO} mt-1`} value={p.discord} onChange={e => setP({ ...p, discord: e.target.value })} />
         <span className="text-xs text-gray-400">O formulário do Produto exige.</span>
-      </label>
-      <label className="block text-sm text-gray-700">Link da sua tarefa de resumos no Claude
-        <input className={`${CAMPO} mt-1`} placeholder="https://claude.ai/..." value={p.link_tarefa} onChange={e => setP({ ...p, link_tarefa: e.target.value.trim() })} />
-        <span className={`text-xs ${linkValido ? "text-gray-400" : "text-red-600"}`}>{linkValido ? "Usado no botão \"Gerar agora no Claude\": ele abre a tarefa, e lá você clica em executar agora." : "O link precisa começar com https://claude.ai/"}</span>
       </label>
       <label className="flex items-start gap-2 text-sm text-gray-700">
         <input type="checkbox" className="mt-1" checked={p.compartilhar} onChange={e => setP({ ...p, compartilhar: e.target.checked })} />
         <span>Compartilhar com a equipe o registro do Pipe das minhas reuniões (data, cliente, central e texto do Pipe). A mensagem ao cliente e as sugestões não são compartilhadas.</span>
       </label>
-      <button type="submit" className={BOTAO} disabled={!linkValido}>Salvar</button>
+      <button type="submit" className={BOTAO}>Salvar</button>
     </form>
   );
 }
