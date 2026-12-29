@@ -1,14 +1,17 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/adminApi";
-import { cifrar, COOKIE_ESTADO, trocarCodigo, usuarioDoEstado } from "@/lib/agenda/google";
+import { cifrar, COOKIE_ESTADO, COOKIE_VOLTAR, PAGINAS_RETORNO, trocarCodigo, usuarioDoEstado } from "@/lib/agenda/google";
 
 // Volta do Google depois que a pessoa autoriza (ou não) a leitura da agenda.
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const guardada = (await cookies()).get(COOKIE_VOLTAR)?.value ?? "";
+  const pagina = PAGINAS_RETORNO.includes(guardada) ? guardada : "/planejamento";
   const voltar = (agenda: string) => {
-    const r = NextResponse.redirect(`${url.origin}/planejamento?agenda=${agenda}`);
+    const r = NextResponse.redirect(`${url.origin}${pagina}?agenda=${agenda}`);
     r.cookies.set(COOKIE_ESTADO, "", { path: "/api/agenda", maxAge: 0 });
+    r.cookies.set(COOKIE_VOLTAR, "", { path: "/api/agenda", maxAge: 0 });
     return r;
   };
 

@@ -23,7 +23,9 @@ function Icone({ children }: { children: React.ReactNode }) {
   );
 }
 
-const ITENS = [
+type Item = { href: string; rotulo: string; soAdmin: boolean; grupo?: string; icone: React.ReactNode };
+
+const ITENS: Item[] = [
   {
     href: "/dashboard",
     rotulo: "Início",
@@ -36,9 +38,21 @@ const ITENS = [
     ),
   },
   {
+    href: "/bugs",
+    rotulo: "Bugs nas centrais",
+    soAdmin: false,
+    icone: (
+      <>
+        <rect x="8" y="6" width="8" height="14" rx="4" />
+        <path d="M12 6V3M8 10H4M16 10h4M8 15H4M16 15h4M9 4l1.5 2M15 4l-1.5 2" />
+      </>
+    ),
+  },
+  {
     href: "/planejamento",
     rotulo: "Planejamento semanal",
     soAdmin: false,
+    grupo: "Ferramentas do CS",
     icone: (
       <>
         <rect x="3" y="4" width="18" height="17" rx="2" />
@@ -47,13 +61,14 @@ const ITENS = [
     ),
   },
   {
-    href: "/bugs",
-    rotulo: "Bugs nas centrais",
+    href: "/resumos",
+    rotulo: "Resumos de reuniões",
     soAdmin: false,
+    grupo: "Ferramentas do CS",
     icone: (
       <>
-        <rect x="8" y="6" width="8" height="14" rx="4" />
-        <path d="M12 6V3M8 10H4M16 10h4M8 15H4M16 15h4M9 4l1.5 2M15 4l-1.5 2" />
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        <path d="M8 9h8M8 13h5" />
       </>
     ),
   },
@@ -188,11 +203,16 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
 
         {/* Navegação */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-1">
-          {ITENS.filter(i => !i.soAdmin || roles.includes("admin")).map(item => {
+          {ITENS.filter(i => !i.soAdmin || roles.includes("admin")).map((item, i, lista) => {
             const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            // Título do grupo (ex.: "Ferramentas do CS") antes do primeiro item dele.
+            const titulo = item.grupo && item.grupo !== lista[i - 1]?.grupo ? item.grupo : null;
             return (
+              <div key={item.href}>
+              {titulo && (
+                <p className={`px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 ${TEXTO}`}>{titulo}</p>
+              )}
               <Link
-                key={item.href}
                 href={item.href}
                 onClick={item.href === "/dashboard" ? irInicio : () => setAberto(false)}
                 aria-current={ativo ? "page" : undefined}
@@ -203,6 +223,7 @@ export function EstruturaMenu({ children }: { children: React.ReactNode }) {
                 <Icone>{item.icone}</Icone>
                 <span className={TEXTO}>{item.rotulo}</span>
               </Link>
+              </div>
             );
           })}
         </nav>

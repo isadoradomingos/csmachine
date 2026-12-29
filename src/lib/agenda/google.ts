@@ -2,7 +2,14 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 
 export const ESCOPO_AGENDA = "https://www.googleapis.com/auth/calendar.events.readonly";
+// Leitura da planilha "Resumos CS (CRM)", que a tarefa do Claude preenche (Ferramentas do CS → Resumos de reuniões).
+export const ESCOPO_PLANILHAS = "https://www.googleapis.com/auth/spreadsheets.readonly";
+
+export class SemPermissaoPlanilha extends Error {} // a autorização do Google não inclui ler planilhas: reconectar resolve
+export class SemAcessoPlanilha extends Error {} // a conta não tem acesso à planilha: precisa compartilhar
 export const COOKIE_ESTADO = "agenda_estado";
+export const COOKIE_VOLTAR = "agenda_voltar";
+export const PAGINAS_RETORNO = ["/planejamento", "/resumos"];
 const FUSO = "America/Sao_Paulo";
 
 export class ReconectarAgenda extends Error {}
@@ -59,7 +66,7 @@ export function urlAutorizacao(retorno: string, estado: string, email: string): 
     client_id: credenciais().id,
     redirect_uri: retorno,
     response_type: "code",
-    scope: `openid email ${ESCOPO_AGENDA}`,
+    scope: `openid email ${ESCOPO_AGENDA} ${ESCOPO_PLANILHAS}`,
     access_type: "offline",
     prompt: "consent",
     hd: "gaudium.com.br",
@@ -146,4 +153,22 @@ export async function lerEventos(tokenCifrado: string, de: string, ate: string):
     pagina = corpo.nextPageToken;
   } while (pagina);
   return eventos;
+}
+
+// ── Leitura de planilha (somente leitura) ──
+// Devolve as linhas de um intervalo, ex.: "Resumos!A1:N". Sem a permissão de planilhas na
+// autorização (quem conectou a agenda antes dela existir), lança SemPermissaoPlanilha.
+export async function lerPlanilha(tokenCifrado: string, planilhaId: string, intervalo: string): Promise<string[][]> {
+  if (!/^[\w-]{20,}$/.test(planilhaId)) throw new Error("ID da planilha inválido");
+  const { access_token, scope } = await pedirToken({ grant_type: "refresh_token", refresh_token: decifrar(tokenCifrado) });
+  if (scope && !scope.split(" ").includes(ESCOPO_PLANILHAS)) throw new SemPermissaoPlanilha();
+  const r = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${planilhaId}/values/${encodeURIComponent(intervalo)}?valueRenderOption=UNFORMATTED_VALUE`,
+    { headers: { Authorization: `Bearer ${access_token}` }, cache: "no-store", signal: AbortSignal.timeout(15_000) },
+  );
+  if (r.status === 401) throw new ReconectarAgenda();
+  if (r.status === 403 || r.status === 404) throw new SemAcessoPlanilha(`planilha respondeu ${r.status}`);
+  if (!r.ok) throw new Error(`Google Planilhas respondeu ${r.status}`);
+  const corpo = (await r.json()) as { values?: unknown[][] };
+  return (corpo.values ?? []).map(l => l.map(c => (c == null ? "" : String(c))));
 }
