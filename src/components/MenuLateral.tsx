@@ -49,6 +49,17 @@ const ITENS: Item[] = [
     ),
   },
   {
+    href: "/migrados",
+    rotulo: "Clientes migrados",
+    soAdmin: false,
+    icone: (
+      <>
+        <path d="M3 12h13M11 7l5 5-5 5" />
+        <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
+      </>
+    ),
+  },
+  {
     href: "/planejamento",
     rotulo: "Planejamento semanal",
     soAdmin: false,
