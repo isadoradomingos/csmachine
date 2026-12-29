@@ -344,7 +344,7 @@ export default function PlanejamentoPage() {
                         : !visiveis.some(t => t.data === d) && <p className="px-1 text-xs text-gray-400">Nada planejado</p>}
                     </ListaDia>
                     {minhaSemana && visiveis.some(t => t.data === d) && (
-                      <BotaoCheckout dia={d} tarefas={visiveis.filter(t => t.data === d)} />
+                      <BotaoCheckout dia={d} tarefas={visiveis.filter(t => t.data === d)} centrais={centrais} />
                     )}
                   </section>
                 ))}
