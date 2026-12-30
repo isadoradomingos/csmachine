@@ -52,6 +52,16 @@ async function lerLakehouse() {
   });
 }
 
+/** Tabelas que o acesso enxerga, com os nomes das colunas (sem nenhum dado de cliente). */
+export async function listarTabelas(): Promise<Record<string, string[]>> {
+  const linhas = await comFabric(consultar => consultar(
+    "select TABLE_SCHEMA as esquema, TABLE_NAME as tabela, COLUMN_NAME as coluna from INFORMATION_SCHEMA.COLUMNS",
+  ));
+  const tabelas: Record<string, string[]> = {};
+  for (const l of linhas) (tabelas[`${l.esquema}.${l.tabela}`] ??= []).push(String(l.coluna));
+  return tabelas;
+}
+
 async function contagemAtual() {
   const [casos, corridas, cs] = await Promise.all([
     supabaseAdmin.from("migrados_casos").select("origem, grupo, data_ativacao").limit(1000),
