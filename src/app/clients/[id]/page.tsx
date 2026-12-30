@@ -13,6 +13,8 @@ import SeloSuspensa from "@/components/SeloSuspensa";
 import BugsCentral from "@/components/BugsCentral";
 import AtlasCentral from "@/components/AtlasCentral";
 import PesquisasCentral from "@/components/PesquisasCentral";
+import TicketsCentral from "@/components/TicketsCentral";
+import HistoricoCentral from "@/components/HistoricoCentral";
 import { IconeBug } from "@/components/SeloBug";
 import { useResumoBugs } from "@/lib/useResumoBugs";
 import { resumoDaCentral } from "@/lib/bugs";
@@ -233,6 +235,8 @@ function ContactNote({ note }: { note: string }) {
   );
 }
 
+const anotacaoDoContato = (nota: string) => <ContactNote note={nota} />;
+
 export default function ClientPage() {
   const router = useRouter();
   const [client, setClient] = useState<Client | null>(null);
@@ -264,14 +268,13 @@ export default function ClientPage() {
   const [saving, setSaving] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const resumoBugs = useResumoBugs();
-  const [activeTab, setActiveTab] = useState<"contatos" | "health" | "bugs" | "pesquisas" | "atlas" | "historico">(
+  const [activeTab, setActiveTab] = useState<"contatos" | "health" | "bugs" | "tickets" | "pesquisas" | "atlas" | "historico">(
     searchParams.get("aba") === "bugs" ? "bugs" : searchParams.get("aba") === "pesquisas" ? "pesquisas" : "contatos"
   );
   const [healthScore, setHealthScore] = useState<{ score: number | null; banda: string; nps: number | null; suporte: number | null; saude_filiais: number | null; operacao: string; rede: string; n_centrais: number | null; codigo_matriz: string | null } | null>(null);
   const [centraisRede, setCentraisRede] = useState<CentralHS[]>([]);
   const [centralExpandida, setCentralExpandida] = useState<string | null>(null);
   const [healthCarregando, setHealthCarregando] = useState(true);
-  const [auditLimit, setAuditLimit] = useState(10);
   const { rotulo: rotuloTipo, cor: corTipoContato, opcoes: opcoesTipo } = useTiposContato();
   const tipoPadrao = opcoesTipo[0]?.chave ?? "adoption";
   const [autores, setAutores] = useState<Record<string, { nome: string; area: string | null }>>({});
@@ -311,13 +314,13 @@ export default function ClientPage() {
       .order("created_at", { ascending: false });
 
     if (data && data.length > 0) {
-      const userIds = [...new Set(data.map((d: { user_id: string }) => d.user_id))];
+      const userIds = [...new Set(data.map((d: { user_id: string | null }) => d.user_id).filter((x): x is string => !!x))];
       const { data: profilesData } = await supabase
         .from("profiles")
         .select("id, full_name")
         .in("id", userIds);
       const profileMap = Object.fromEntries((profilesData ?? []).map((p: { id: string; full_name: string }) => [p.id, p]));
-      setAudit(data.map((d: { user_id: string }) => ({ ...d, profiles: profileMap[d.user_id] ?? { full_name: "—" } })) as unknown as AuditLog[]);
+      setAudit(data.map((d: { user_id: string | null }) => ({ ...d, profiles: d.user_id ? profileMap[d.user_id] ?? { full_name: "Alguém" } : { full_name: "A atualização diária" } })) as unknown as AuditLog[]);
     } else {
       setAudit([]);
     }
@@ -922,6 +925,7 @@ export default function ClientPage() {
                     )}
                   </span>
                 ) },
+                { id: "tickets", rotulo: "Tickets" },
                 { id: "pesquisas", rotulo: "Pesquisas" },
                 { id: "atlas", rotulo: "Atlas" },
                 { id: "historico", rotulo: "Histórico" },
@@ -1126,7 +1130,6 @@ export default function ClientPage() {
               </div>
             )}
 
-            {/* Histórico de Registros */}
             {/* Bugs (Monday, só leitura) */}
             {activeTab === "bugs" && <BugsCentral bandeira={client.bandeira} />}
 
@@ -1134,46 +1137,12 @@ export default function ClientPage() {
 
             {activeTab === "atlas" && <AtlasCentral bandeira={client.bandeira} />}
 
-            {activeTab === "historico" && (
-              <>
-                {audit.length === 0 ? (
-                  <p className="text-sm text-gray-400">Nenhuma alteração registrada ainda.</p>
-                ) : (
-                  <>
-                    <ul className="space-y-3">
-                      {audit.slice(0, auditLimit).map((log) => (
-                        <li key={log.id} className="rounded-xl border border-slate-200/70 bg-cartao p-4 text-sm">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-medium text-gray-800">
-                              {log.profiles?.full_name} {log.action}
-                              {log.field ? ` — ${log.field}` : ""}
-                            </span>
-                            <span className="text-xs text-gray-400 shrink-0 ml-2">
-                              {new Date(log.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })} às {new Date(log.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                            </span>
-                          </div>
-                          {(log.old_value || log.new_value) && (
-                            <div className="flex items-center gap-2 text-xs mt-1">
-                              {log.old_value && <span className="bg-red-50 text-red-600 px-2 py-0.5 rounded line-through">{log.old_value}</span>}
-                              {log.old_value && log.new_value && <span className="text-gray-400">→</span>}
-                              {log.new_value && <span className="bg-green-50 text-green-600 px-2 py-0.5 rounded">{log.new_value}</span>}
-                            </div>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    {audit.length > auditLimit && (
-                      <button
-                        onClick={() => setAuditLimit(prev => prev + 10)}
-                        className="mt-4 w-full text-xs text-gray-500 hover:text-gray-700 border border-gray-200 rounded-lg py-2 hover:bg-slate-100 transition-colors"
-                      >
-                        Ver mais ({audit.length - auditLimit} restantes)
-                      </button>
-                    )}
-                  </>
-                )}
-              </>
-            )}
+            {activeTab === "tickets" && <TicketsCentral clienteId={client.id} bandeira={client.bandeira} />}
+
+            {activeTab === "historico" && (healthCarregando ? <div className="h-40 animate-pulse rounded-xl bg-slate-50" /> : (
+              <HistoricoCentral clienteId={client.id} bandeira={client.bandeira} codigoRede={healthScore?.codigo_matriz ?? null}
+                contatos={contacts} alteracoes={audit} autores={autores} rotuloTipo={rotuloTipo} anotacao={anotacaoDoContato} />
+            ))}
 
           </div>
         </div>

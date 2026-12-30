@@ -1,7 +1,7 @@
 -- =====================================================================
 -- TICKETS DO ZENDESK para o Health Score (critério de suporte).
--- Só número, organização, grupo (time do Zendesk), situação e datas. Não guarda assunto, conversa, anexo
--- nem nome, e-mail ou telefone de quem abriu.
+-- Só número, organização, grupo (time do Zendesk), situação e datas; o assunto dos tickets do Suporte Técnico
+-- entra com db/zendesk_tickets_perfil.sql. Não guarda conversa, anexo nem nome, e-mail ou telefone de quem abriu.
 -- Sem nenhuma regra de acesso: ninguém lê pelo navegador, só o servidor.
 -- Pode rodar mais de uma vez.
 -- =====================================================================

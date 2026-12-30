@@ -1,5 +1,5 @@
-// Traz os tickets do Zendesk para o Health Score. Só leitura, e só número, organização, grupo, situação e datas:
-// assunto, conversa e dados de quem abriu nunca são guardados (db/zendesk_tickets.sql).
+// Traz os tickets do Zendesk para o Health Score e para o perfil do cliente. Só leitura, e só número, organização,
+// grupo, situação, datas e, no Suporte Técnico, o assunto. Conversa e dados de quem abriu nunca são guardados.
 
 import "server-only";
 import { supabaseAdmin } from "@/lib/adminApi";
@@ -41,16 +41,33 @@ async function atualizarOrganizacoes(ids: number[]) {
 async function gravar(tickets: TicketZendesk[]) {
   await atualizarOrganizacoes([...new Set(tickets.map(t => t.organization_id).filter((i): i is number => i != null))]);
   falha("gravar os tickets", (await supabaseAdmin.from("zendesk_tickets").upsert(tickets.map(t => ({
-    id: t.id, organizacao_id: t.organization_id, grupo_id: t.group_id, status: t.status, criado_em: t.created_at, atualizado_em: t.updated_at,
+    id: t.id, organizacao_id: t.organization_id, grupo_id: t.group_id, status: t.status, assunto: t.group_id === GRUPO_SUPORTE ? (t.subject ?? "").trim().slice(0, 300) : null, criado_em: t.created_at, atualizado_em: t.updated_at,
   })))).error);
 }
 
+/** Traz o assunto dos tickets de suporte guardados antes de o CRM mostrar a lista no perfil. Devolve quantos faltam. */
+async function completarAssuntos(prazo: number): Promise<number> {
+  const faltam = () => supabaseAdmin.from("zendesk_tickets").select("id", { count: "exact" }).eq("grupo_id", GRUPO_SUPORTE).is("assunto", null).order("criado_em", { ascending: false }).limit(100);
+  for (;;) {
+    const { data, count, error } = await faltam();
+    falha("ver quais tickets estão sem assunto", error);
+    const ids = (data ?? []).map(t => Number(t.id));
+    if (!ids.length || Date.now() >= prazo) return count ?? 0;
+    const { tickets } = await lerZendesk<{ tickets: TicketZendesk[] }>(`/api/v2/tickets/show_many.json?ids=${ids.join(",")}`, ESPERA_MS);
+    if (tickets.length) await gravar(tickets);
+    // Ticket que o Zendesk não devolve mais (apagado): fica sem assunto e não é pedido de novo
+    const vieram = new Set(tickets.map(t => t.id)), sumiram = ids.filter(id => !vieram.has(id));
+    if (sumiram.length) falha("marcar os tickets apagados", (await supabaseAdmin.from("zendesk_tickets").update({ assunto: "" }).in("id", sumiram)).error);
+  }
+}
+
 export async function sincronizarTickets() {
+  const prazo = Date.now() + PRAZO_MS;
   const { data, error } = await supabaseAdmin.from("zendesk_leitura").select("lido_ate, cursor, parar_em, comecou_em, terminou_em").maybeSingle();
   falha("ler a situação da leitura", error);
   const leitura: Leitura = data ?? { lido_ate: null, cursor: null, parar_em: null, comecou_em: null, terminou_em: null };
   let pausa: string | null = null;
-  const r = await varrer(leitura, INICIO, Date.now() + PRAZO_MS, {
+  const r = await varrer(leitura, INICIO, prazo, {
     agora: Date.now,
     ler: cursor => lerZendesk<PaginaZendesk>(`/api/v2/tickets.json?sort=-updated_at&page[size]=100${cursor ? `&page[after]=${encodeURIComponent(cursor)}` : ""}`, ESPERA_MS),
     gravar,
@@ -61,7 +78,14 @@ export async function sincronizarTickets() {
     pausa = err.message;
     return { lidos: 0, completo: false };
   });
-  return { ...r, pausa, ...(await situacaoTickets()) };
+  // O principal é a leitura de cima: se faltar assunto ou der erro aqui, a próxima vez completa
+  let semAssunto: number | null = null;
+  if (r.completo) semAssunto = await completarAssuntos(prazo).catch(err => {
+    if (err instanceof ZendeskEmPausa) pausa = err.message;
+    else console.error(`[sync-tickets] assuntos: ${err instanceof Error ? err.message : err}`);
+    return null;
+  });
+  return { ...r, pausa, semAssunto, ...(await situacaoTickets()) };
 }
 
 /** Totais para conferir a leitura: nenhum ticket aparece. */

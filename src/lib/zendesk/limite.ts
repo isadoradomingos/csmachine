@@ -9,6 +9,7 @@ export const GERAL = { intervaloMs: 2_000, porDia: 1_000 };
 
 export const REGRAS: Regra[] = [
   { nome: "tickets", endereco: /^\/api\/v2\/tickets\.json$/, intervaloMs: 3_000, porDia: 500 },              // 20 por minuto (o Zendesk aceita 100)
+  { nome: "tickets-por-numero", endereco: /^\/api\/v2\/tickets\/show_many\.json$/, intervaloMs: 3_000, porDia: 300 }, // 20 por minuto
   { nome: "organizacoes", endereco: /^\/api\/v2\/organizations\/show_many\.json$/, intervaloMs: 3_000, porDia: 500 }, // 20 por minuto
   { nome: "pessoas", endereco: /^\/api\/v2\/users\/show_many\.json$/, intervaloMs: 6_000, porDia: 50 },
   { nome: "usuario", endereco: /^\/api\/v2\/users\/me\.json$/, intervaloMs: 6_000, porDia: 50 },

@@ -11,7 +11,7 @@ const CAMPOS = "mes, tipo, codigo, operacao, score, banda, painel, nps, suporte,
 
 export const CORES_BANDA: Record<string, string> = { Verde: "#16a34a", Amarelo: "#f59e0b", Vermelho: "#dc2626" };
 export const ROTULO_BANDA: Record<string, string> = { Verde: "Saudável", Amarelo: "Em risco", Vermelho: "Crítico" };
-/** Queda de um mês para o outro que vira alerta, em pontos. */
+/** Quantos pontos a nota precisa mudar de um mês para o outro para virar alerta (queda) ou destaque (subida). */
 export const QUEDA_ALERTA = 10;
 
 export const rotuloMes = (mes: string, month: "short" | "long" = "short") =>
@@ -33,6 +33,17 @@ export async function carregarDoisMeses(): Promise<{ mes: string | null; notas: 
   const notas = await buscarTudo<NotaDoMes>((de, ate, contar) => supabase.from("hs_evolucao").select(CAMPOS, contar)
     .eq("tipo", "rede").gte("mes", mesAnterior(mes)).order("mes").order("codigo").order("operacao").range(de, ate));
   return { mes, notas };
+}
+
+const casas = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+/** O que mais puxou a nota da rede de um mês para o outro, na direção em que ela foi. */
+export function maiorMudanca(atual: NotaDoMes, antes: NotaDoMes): string | null {
+  const sentido = Math.sign(atual.score - antes.score);
+  const partes = ([["Painel", "painel"], ["NPS", "nps"], ["Suporte", "suporte"], ["Filiais", "saude_filiais"]] as const)
+    .map(([rotulo, campo]) => ({ rotulo, de: antes[campo], para: atual[campo] }))
+    .filter((p): p is { rotulo: "Painel" | "NPS" | "Suporte" | "Filiais"; de: number; para: number } => p.de != null && p.para != null && (p.para - p.de) * sentido > 0)
+    .sort((a, b) => Math.abs(b.para - b.de) - Math.abs(a.para - a.de));
+  return partes[0] ? `${partes[0].rotulo}: ${casas(partes[0].de)} → ${casas(partes[0].para)}` : null;
 }
 
 export type PontoEvolucao = { mes: string; rede: NotaDoMes | null; central: NotaDoMes | null };

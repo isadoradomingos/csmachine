@@ -21,16 +21,21 @@ export function Quadro({ titulo, nota, acao, children }: {
   );
 }
 
-export function Kpi({ rotulo, valor, cor = "text-gray-900", children }: {
-  rotulo: string; valor: React.ReactNode; cor?: string; children?: React.ReactNode;
+/** Com aoClicar o card vira botão; ativo marca o que está escolhido. */
+export function Kpi({ rotulo, valor, cor = "text-gray-900", ativo, aoClicar, children }: {
+  rotulo: string; valor: React.ReactNode; cor?: string; ativo?: boolean; aoClicar?: () => void; children?: React.ReactNode;
 }) {
-  return (
-    <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-4">
-      <p className="text-xs text-gray-500">{rotulo}</p>
-      <div className={`text-2xl font-semibold mt-1 ${cor}`}>{valor}</div>
-      {children && <div className="text-xs text-gray-500 mt-1">{children}</div>}
-    </div>
+  const conteudo = (
+    <>
+      <span className="block text-xs text-gray-500">{rotulo}</span>
+      <span className={`block text-2xl font-semibold mt-1 ${cor}`}>{valor}</span>
+      {children && <span className="block text-xs text-gray-500 mt-1">{children}</span>}
+    </>
   );
+  const caixa = "bg-cartao rounded-2xl border shadow-sm p-4";
+  return aoClicar
+    ? <button type="button" aria-pressed={Boolean(ativo)} onClick={aoClicar} className={`${caixa} text-left transition-colors ${ativo ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-200/80 hover:border-blue-500"}`}>{conteudo}</button>
+    : <div className={`${caixa} border-slate-200/80`}>{conteudo}</div>;
 }
 
 export const Vazio = ({ children }: { children: React.ReactNode }) => (
