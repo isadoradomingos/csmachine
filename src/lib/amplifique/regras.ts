@@ -17,6 +17,11 @@ const NOMES: Record<string, string> = {
   "693846c25b608c0cd34134b0": "Novos clientes",
   "6b098d76a240857bcdda0f3a": "Plano Ultra",
   "6afee2162ffb36f502cd8ead": "Comunicação Desafios (passageiro)",
+  "6ae39a7a761ec3c6e43ab704": "Comunicação Desafios",
+  "6aea3334d540527d8ecfc4e5": "IA de atendimento do suporte",
+  "6acf9ff77936ea7ba4ea94ef": "Pagamentos online",
+  "6a76474c26905c20f3c0da24": "Pesquisa 99",
+  "6967d18805e52e294aa2e625": "NPS Oficial - Teste B",
 };
 
 const texto = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).trim() : "") || null;
