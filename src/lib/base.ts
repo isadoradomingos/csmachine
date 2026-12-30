@@ -25,6 +25,7 @@ export async function buscarTudo<T>(montar: (de: number, ate: number, contar: Co
 export type ClienteBase = {
   id: string; marca: string; bandeira: string | null; operacao: string | null;
   cluster: string | null; plano: string | null; status: string; csm_id: string | null;
+  rede: string | null; tipo_central: string | null;
 };
 
 export type ScoreBase = {
@@ -50,7 +51,7 @@ function compartilhar<T>(buscar: () => Promise<T>) {
 }
 
 const clientes = compartilhar(() => buscarTudo<ClienteBase>((de, ate, contar) =>
-  supabase.from("clients").select("id, marca, bandeira, operacao, cluster, plano, status, csm_id", contar)
+  supabase.from("clients").select("id, marca, bandeira, operacao, cluster, plano, status, csm_id, rede, tipo_central", contar)
     .order("marca").order("id").range(de, ate)));
 
 const scores = compartilhar(() => buscarTudo<ScoreBase>((de, ate, contar) =>
@@ -61,6 +62,18 @@ const scores = compartilhar(() => buscarTudo<ScoreBase>((de, ate, contar) =>
 export const carregarClientes = clientes.ler;
 /** Todas as notas de health score (redes e centrais). Não altere a lista recebida. */
 export const carregarScores = scores.ler;
+
+/** Junta as centrais da mesma rede (pelo nome dela). Central sem rede conta sozinha. */
+export function agruparPorRede(lista: ClienteBase[]): ClienteBase[][] {
+  const redes = new Map<string, ClienteBase[]>();
+  for (const c of lista) {
+    const nome = c.rede?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
+    const chave = nome ? `rede:${nome}` : c.id;
+    const centrais = redes.get(chave);
+    if (centrais) centrais.push(c); else redes.set(chave, [c]);
+  }
+  return [...redes.values()];
+}
 
 /** Chame depois de gravar clientes ou health score. */
 export function limparBase() { clientes.limpar(); scores.limpar(); }

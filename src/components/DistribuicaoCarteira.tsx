@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { carregarClientes } from "@/lib/base";
+import { agruparPorRede, carregarClientes } from "@/lib/base";
 import { OPERACAO_LABEL } from "@/lib/labels";
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar,
@@ -11,7 +11,7 @@ import {
 } from "recharts";
 
 type Fatia = { nome: string; valor: number; chave: string };
-type ClienteMin = { id: string; marca: string; csm_nome: string };
+type ClienteMin = { id: string; marca: string; csm_nome: string; centrais?: number };
 
 const CLUSTER_LABEL: Record<string, string> = { A: "A", B: "B", C: "C" };
 
@@ -28,6 +28,7 @@ export default function DistribuicaoCarteira() {
   const [porCluster, setPorCluster] = useState<Fatia[]>([]);
   const [porOperacao, setPorOperacao] = useState<Fatia[]>([]);
   const [total, setTotal] = useState(0);
+  const [totalRedes, setTotalRedes] = useState(0);
   const [carregando, setCarregando] = useState(true);
 
   // clientes agrupados por chave de cluster e de operação (para o modal)
@@ -35,7 +36,7 @@ export default function DistribuicaoCarteira() {
   const [clientesPorOperacao, setClientesPorOperacao] = useState<Record<string, ClienteMin[]>>({});
 
   // modal
-  const [modal, setModal] = useState<{ titulo: string; clientes: ClienteMin[] } | null>(null);
+  const [modal, setModal] = useState<{ titulo: string; unidade: [string, string]; clientes: ClienteMin[] } | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -52,13 +53,21 @@ export default function DistribuicaoCarteira() {
     const cliCluster: Record<string, ClienteMin[]> = {};
     const cliOperacao: Record<string, ClienteMin[]> = {};
 
+    // O cluster é da rede: cada rede conta uma vez, representada pela central principal
+    const redes = agruparPorRede(rows);
+    redes.forEach(centrais => {
+      const c = centrais.map(r => r.cluster).filter(Boolean).sort()[0] ?? "";
+      const p = centrais.find(r => r.tipo_central === "Principal") ?? centrais[0];
+      clusterCount[c] = (clusterCount[c] ?? 0) + 1;
+      (cliCluster[c] = cliCluster[c] ?? []).push({
+        id: p.id, marca: p.marca, csm_nome: p.csm_id ? (nomePorId[p.csm_id] ?? "—") : "—", centrais: centrais.length,
+      });
+    });
+
     rows.forEach(r => {
-      const c = r.cluster ?? "";
       const o = r.operacao ?? "";
       const cli: ClienteMin = { id: r.id, marca: r.marca, csm_nome: r.csm_id ? (nomePorId[r.csm_id] ?? "—") : "—" };
-      clusterCount[c] = (clusterCount[c] ?? 0) + 1;
       operacaoCount[o] = (operacaoCount[o] ?? 0) + 1;
-      (cliCluster[c] = cliCluster[c] ?? []).push(cli);
       (cliOperacao[o] = cliOperacao[o] ?? []).push(cli);
     });
 
@@ -74,6 +83,7 @@ export default function DistribuicaoCarteira() {
     setClientesPorCluster(cliCluster);
     setClientesPorOperacao(cliOperacao);
     setTotal(rows.length);
+    setTotalRedes(redes.length);
     setCarregando(false);
   }, []);
 
@@ -85,11 +95,11 @@ export default function DistribuicaoCarteira() {
 
   function abrirModalCluster(chave: string, nome: string) {
     const clientes = (clientesPorCluster[chave] ?? []).slice().sort((a, b) => a.marca.localeCompare(b.marca));
-    setModal({ titulo: `Cluster ${nome}`, clientes });
+    setModal({ titulo: `Cluster ${nome}`, unidade: ["rede", "redes"], clientes });
   }
   function abrirModalOperacao(chave: string, nome: string) {
     const clientes = (clientesPorOperacao[chave] ?? []).slice().sort((a, b) => a.marca.localeCompare(b.marca));
-    setModal({ titulo: nome, clientes });
+    setModal({ titulo: nome, unidade: ["central", "centrais"], clientes });
   }
 
   return (
@@ -97,7 +107,7 @@ export default function DistribuicaoCarteira() {
       {/* Por cluster (pizza) */}
       <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5">
         <p className="text-sm font-medium text-gray-700 mb-1">Carteira por cluster</p>
-        <p className="text-xs text-gray-400 mb-4">Distribuição dos {total} clientes ativos por nível de atendimento · clique para ver a lista</p>
+        <p className="text-xs text-gray-400 mb-4">{totalRedes.toLocaleString("pt-BR")} redes ativas por nível de atendimento, cada rede conta uma vez · clique para ver a lista</p>
         {carregando ? (
           <div className="h-64 animate-pulse rounded-xl bg-slate-50" />
         ) : porCluster.length === 0 ? (
@@ -122,7 +132,7 @@ export default function DistribuicaoCarteira() {
       {/* Por operação (barras) */}
       <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-5">
         <p className="text-sm font-medium text-gray-700 mb-1">Carteira por serviço</p>
-        <p className="text-xs text-gray-400 mb-4">Distribuição dos {total} clientes ativos por tipo de serviço · clique para ver a lista</p>
+        <p className="text-xs text-gray-400 mb-4">{total.toLocaleString("pt-BR")} centrais ativas por tipo de serviço · clique para ver a lista</p>
         {carregando ? (
           <div className="h-64 animate-pulse rounded-xl bg-slate-50" />
         ) : porOperacao.length === 0 ? (
@@ -135,7 +145,7 @@ export default function DistribuicaoCarteira() {
               <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} allowDecimals={false} />
               <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--color-slate-200)", background: "var(--cartao)", color: "var(--color-gray-900)" }} cursor={{ fill: "var(--color-slate-100)" }} />
               <Bar
-                dataKey="valor" name="Clientes" radius={[4, 4, 0, 0]}
+                dataKey="valor" name="Centrais" radius={[4, 4, 0, 0]}
                 onClick={(_, index) => { const f = porOperacao[index]; if (f) abrirModalOperacao(f.chave, f.nome); }}
                 style={{ cursor: "pointer" }}
               >
@@ -153,7 +163,7 @@ export default function DistribuicaoCarteira() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
               <div>
                 <h3 className="font-semibold text-gray-900">{modal.titulo}</h3>
-                <p className="text-xs text-gray-400">{modal.clientes.length} {modal.clientes.length === 1 ? "cliente" : "clientes"}</p>
+                <p className="text-xs text-gray-400">{modal.clientes.length} {modal.unidade[modal.clientes.length === 1 ? 0 : 1]}</p>
               </div>
               <button onClick={() => setModal(null)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
             </div>
@@ -166,7 +176,9 @@ export default function DistribuicaoCarteira() {
                     onClick={() => router.push(`/clients/${c.id}`)}
                     className="w-full flex items-center justify-between px-6 py-3 hover:bg-slate-50 transition-colors text-left"
                   >
-                    <span className="text-sm font-medium text-gray-800">{c.marca}</span>
+                    <span className="text-sm font-medium text-gray-800">{c.marca}
+                      {(c.centrais ?? 1) > 1 && <span className="block text-xs font-normal text-gray-400">Rede com {c.centrais} centrais ativas</span>}
+                    </span>
                     <span className="text-xs text-gray-400">{c.csm_nome}</span>
                   </button>
                 </li>
