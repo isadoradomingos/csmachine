@@ -1,0 +1,42 @@
+// Leitura das respostas de pesquisa (NPS, suporte etc.) na Amplifique.me.
+// O token também consegue disparar pesquisas para clientes: aqui só se usa a lista de respostas.
+// Doc: https://ajuda.amplifique.me/api-reference/listar-respostas
+
+const LISTAR = "https://api.amplifique.me/partners/cf/answers";
+const POR_PAGINA = 500;
+
+export type RespostaPesquisa = {
+  _id: string;
+  _survey?: string | { _id?: string; name?: string; title?: string } | null;
+  answered_at?: string | null; finalized?: boolean; deleted?: boolean;
+  answers?: { type?: string; answer?: unknown; isMainMetric?: boolean; internal_name?: string }[];
+  custom_fields?: Record<string, unknown> | null;
+  customer?: { custom_fields?: Record<string, unknown> | null } | null;
+};
+type Pagina = { data?: RespostaPesquisa[]; total?: number; pages?: number };
+
+const dataBr = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+
+/** Todas as respostas entre as duas datas. */
+export async function lerRespostas(inicio: Date, fim: Date): Promise<{ total: number; respostas: RespostaPesquisa[] }> {
+  const token = process.env.AMPLIFIQUE_TOKEN?.trim();
+  if (!token) throw new Error("Falta a variável AMPLIFIQUE_TOKEN no Vercel.");
+
+  const respostas = new Map<string, RespostaPesquisa>();
+  let total = 0;
+  for (let page = 0; page < 100; page++) {
+    const url = new URL(LISTAR);
+    url.search = new URLSearchParams({
+      start: dataBr(inicio), end: dataBr(fim), limit: String(POR_PAGINA), page: String(page),
+      only_finalized: "all", include_survey: "true",
+    }).toString();
+    const r = await fetch(url, { method: "POST", headers: { Authorization: token }, cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    if (!r.ok) throw new Error(`A Amplifique.me respondeu ${r.status}${r.status === 401 || r.status === 403 ? ": o token não foi aceito" : ""}.`);
+    const lida = (await r.json()) as Pagina;
+    if (!Array.isArray(lida.data)) throw new Error(`Resposta inesperada da Amplifique.me (campos: ${Object.keys(lida).join(", ")}).`);
+    lida.data.forEach(x => respostas.set(x._id, x));
+    total = lida.total ?? respostas.size;
+    if (lida.data.length === 0 || page + 1 >= (lida.pages ?? 0)) break;
+  }
+  return { total, respostas: [...respostas.values()] };
+}
