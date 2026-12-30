@@ -1,5 +1,5 @@
-// Consultas de conferência do Health Score no Lakehouse. SÓ LEITURA e só totais por serviço:
-// nenhuma central, pessoa, endereço ou conversa aparece no resultado.
+// Consultas de conferência do Health Score no Lakehouse. SÓ LEITURA e só totais, por serviço
+// ou por central: nenhum passageiro, motorista, endereço ou conversa aparece no resultado.
 
 import "server-only";
 import { comFabric, type Linha } from "@/lib/fabric/client";
@@ -9,6 +9,13 @@ const doMes = (coluna: string, mes: string) => {
   const [a, m] = mes.split("-").map(Number), fim = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
   return `${coluna} >= '${mes}-01' and ${coluna} < '${fim}'`;
 };
+
+const porCentral = (coluna: string, mes: string) => `select s.${coluna} as id, count_big(*) as total, sum(case when s.status_solicitacao = 'Finalizada' then 1 else 0 end) as finalizadas,
+    sum(case when s.status_solicitacao = 'Finalizada' then cast(s.quantidade_paradas as bigint) else 0 end) as paradas,
+    count(distinct s.taxista_id) as motoristas, count(distinct case when s.status_solicitacao = 'Finalizada' then s.taxista_id end) as motoristas_fim,
+    count(distinct s.cliente_id) as passageiros, count(distinct case when s.status_solicitacao = 'Finalizada' then s.cliente_id end) as passageiros_fim,
+    count(distinct s.empresa_id) as empresas, count(distinct case when s.status_solicitacao = 'Finalizada' then s.empresa_id end) as empresas_fim
+  from silver.solicitacao s where ${doMes("s.data_hora_solicitacao", mes)} group by s.${coluna}`;
 
 const CONSULTAS: Record<string, (mes: string) => string> = {
   situacoesDaSolicitacao: mes => `select b.tipo_bandeira_servico as servico, s.status_solicitacao as situacao, count_big(*) as n, count(distinct s.bandeira_corrida_id) as centrais,
@@ -40,6 +47,23 @@ const CONSULTAS: Record<string, (mes: string) => string> = {
   cobranca: mes => `select b.tipo_bandeira_servico as servico, count(distinct f.bandeira_id) as centrais, count(*) as linhas, sum(cast(f.quant_corridas_totais as float)) as totais, sum(cast(f.quant_corridas_finalizadas as float)) as finalizadas,
       sum(cast(f.quant_corridas_perdidas as float)) as perdidas, sum(cast(f.quant_paradas_adicionais as float)) as paradas_adicionais, sum(cast(f.quant_taxistas as float)) as motoristas
     from silver.fin_cobranca_bandeira f join silver.bandeira b on b.id = f.bandeira_id where f.ano = ${Number(mes.slice(0, 4))} and f.mes = ${Number(mes.slice(5))} group by b.tipo_bandeira_servico`,
+  // ── Por central (id da bandeira), para comparar com a planilha ──
+  solicitacoesPorCentral: mes => porCentral("bandeira_corrida_id", mes),
+  chamadasPorCentral: mes => porCentral("bandeira_chamada_id", mes),
+  cobrancaPorCentral: mes => `select f.bandeira_id as id, f.quant_corridas_totais as totais, f.quant_corridas_finalizadas as finalizadas, f.quant_corridas_perdidas as perdidas,
+      f.quant_paradas_adicionais as paradas, f.quant_taxistas as motoristas, f.quant_corridas_transbordo_finalizadas as transbordo
+    from silver.fin_cobranca_bandeira f where f.ano = ${Number(mes.slice(0, 4))} and f.mes = ${Number(mes.slice(5))}`,
+  suspensoesPorCentral: mes => `select h.bandeira_id as id, sum(case when h.status_bandeira = 'Suspensa' then 1 else 0 end) as suspensoes, count(*) as registros
+    from silver.historico_status_bandeira h where ${doMes("h.data_hora", mes)} group by h.bandeira_id`,
+  desafiosPorCentral: mes => {
+    const [a, m] = mes.split("-").map(Number), fim = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
+    return `select d.bandeira_id as id, count(*) as vigentes, sum(case when d.ativo = 1 then 1 else 0 end) as vigentes_ativos, sum(case when ${doMes("d.data_hora_inicio_desafio", mes)} then 1 else 0 end) as iniciados
+      from silver.desafio_taxista d where d.data_hora_inicio_desafio < '${fim}' and d.data_hora_fim_desafio >= '${mes}-01' group by d.bandeira_id`;
+  },
+  funcionalidadesPorCentral: () => `select b.id, cast(b.reabrir_cancelamento_taxista as int) as reabrir, max(cast(c.permitir_redistribuir_pendente as int)) as redistribuir,
+      string_agg(cast(case when p.ativo = 1 then p.tipo_pagamento_id end as varchar(10)), ',') as pagamentos
+    from silver.bandeira b left join silver.bandeira_configuracao c on c.bandeira_id = b.id left join silver.tipo_pagamento_bandeira p on p.bandeira_id = b.id
+    where b.status_bandeira <> 'Desativada' group by b.id, b.reabrir_cancelamento_taxista`,
 };
 
 export const NOMES_DAS_CONSULTAS = Object.keys(CONSULTAS);
