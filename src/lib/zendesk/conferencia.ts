@@ -10,7 +10,7 @@ type Ticket = { subject: string | null; status: string; organization_id: number 
 type Organizacao = { id: number; name: string; external_id: string | null; organization_fields?: Campos };
 type Pessoa = { id: number; name: string; external_id: string | null; organization_id: number | null; user_fields?: Campos };
 export type Achado = { lugar: string; n: number };
-export type Conferencia = { tickets: number | null; organizacoes: number | null; amostra: number; comOrganizacao: number; comNota: number; status: Achado[]; codigo: Achado[]; avisos: string[] };
+export type Conferencia = { organizacoes: number | null; amostra: number; comOrganizacao: number; comNota: number; status: Achado[]; codigo: Achado[]; avisos: string[] };
 
 async function codigosDoCrm(): Promise<Set<string>> {
   const codigos = new Set<string>();
@@ -29,16 +29,12 @@ export async function conferirZendesk(): Promise<Conferencia> {
   const { tickets } = await lerZendesk<{ tickets: Ticket[] }>("/api/v2/tickets.json?sort=-updated_at&page[size]=100");
   const ids = (l: (number | null)[]) => [...new Set(l.filter((x): x is number => x != null))].slice(0, 100).join(",");
   const orgs = ids(tickets.map(t => t.organization_id)), pessoas = ids(tickets.map(t => t.requester_id));
-  const [codigos, campos, nTickets, nOrgs, o, p] = await Promise.all([
-    codigosDoCrm(),
-    tentar("Campos do ticket", lerZendesk<{ ticket_fields: { id: number; title: string }[] }>("/api/v2/ticket_fields.json")),
-    tentar("Total de tickets", lerZendesk<{ count: { value: number } }>("/api/v2/tickets/count.json")),
-    tentar("Total de organizações", lerZendesk<{ count: { value: number } }>("/api/v2/organizations/count.json")),
-    orgs ? tentar("Organizações", lerZendesk<{ organizations: Organizacao[] }>(`/api/v2/organizations/show_many.json?ids=${orgs}`)) : null,
-    pessoas ? tentar("Solicitantes", lerZendesk<{ users: Pessoa[] }>(`/api/v2/users/show_many.json?ids=${pessoas}`)) : null,
-  ]);
+  // Uma de cada vez, para não pesar no Zendesk. O total de tickets fica de fora: lá ele responde 503.
+  const codigos = await codigosDoCrm();
+  const nOrgs = await tentar("Total de organizações", lerZendesk<{ count: { value: number } }>("/api/v2/organizations/count.json"));
+  const o = orgs ? await tentar("Organizações", lerZendesk<{ organizations: Organizacao[] }>(`/api/v2/organizations/show_many.json?ids=${orgs}`)) : null;
+  const p = pessoas ? await tentar("Solicitantes", lerZendesk<{ users: Pessoa[] }>(`/api/v2/users/show_many.json?ids=${pessoas}`)) : null;
 
-  const nomes = new Map((campos?.ticket_fields ?? []).map(c => [c.id, c.title]));
   const org = new Map((o?.organizations ?? []).map(x => [x.id, x])), pessoa = new Map((p?.users ?? []).map(x => [x.id, x]));
   const inteiro = (v: unknown) => v != null && codigos.has(String(v).trim());
   const noTexto = (v: string | null | undefined) => (v?.match(/\d{2,6}/g) ?? []).some(x => codigos.has(x));
@@ -48,7 +44,7 @@ export async function conferirZendesk(): Promise<Conferencia> {
     somar(status, t.status);
     const org1 = t.organization_id ? org.get(t.organization_id) : undefined, quem = pessoa.get(t.requester_id);
     const lugares = new Set<string>();
-    for (const c of t.custom_fields ?? []) if (inteiro(c.value)) lugares.add(`Ticket: campo "${nomes.get(c.id) ?? c.id}"`);
+    for (const c of t.custom_fields ?? []) if (inteiro(c.value)) lugares.add(`Ticket: campo "${c.id}"`);
     if (noTexto(t.subject)) lugares.add("Ticket: assunto");
     if (inteiro(org1?.external_id)) lugares.add("Organização: ID externo");
     if (noTexto(org1?.name)) lugares.add("Organização: nome");
@@ -60,7 +56,7 @@ export async function conferirZendesk(): Promise<Conferencia> {
   }
   const lista = (m: Map<string, number>) => [...m].map(([lugar, n]) => ({ lugar, n })).sort((a, b) => b.n - a.n);
   return {
-    tickets: nTickets?.count.value ?? null, organizacoes: nOrgs?.count.value ?? null, amostra: tickets.length,
+    organizacoes: nOrgs?.count.value ?? null, amostra: tickets.length,
     comOrganizacao: tickets.filter(t => t.organization_id).length,
     comNota: tickets.filter(t => ["good", "bad"].includes(t.satisfaction_rating?.score ?? "")).length,
     status: lista(status), codigo: lista(codigo), avisos,

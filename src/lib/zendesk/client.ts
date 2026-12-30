@@ -1,9 +1,11 @@
 // Conversa com o Zendesk. SÓ LEITURA: a única função que chama a API usa GET, e a autorização pede só os escopos abaixo.
+// TODA chamada sai por chamar(), que respeita os limites de limite.ts. Não use fetch direto para o Zendesk.
 // O token de acesso dura pouco e o de renovação é trocado a cada uso. Os dois ficam cifrados em zendesk_conexao.
 
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/lib/adminApi";
+import { GERAL, pausaDaResposta, regraDe } from "./limite";
 
 export const ESCOPOS = ["tickets:read", "organizations:read", "users:read"];
 export const COOKIE_ZENDESK = "zendesk_estado";
@@ -12,6 +14,55 @@ const RENOVACAO_SEG = 90 * 24 * 3600;
 
 export class ReconectarZendesk extends Error {
   constructor() { super("A conexão com o Zendesk precisa ser refeita em Admin > Zendesk."); }
+}
+
+/** O CRM parou de chamar o Zendesk para não atrapalhar o atendimento. Volta sozinho. */
+export class ZendeskEmPausa extends Error {}
+
+const dormir = (ms: number) => new Promise(r => setTimeout(r, ms));
+/** Quanto uma chamada comum pode esperar a vez. */
+const ESPERA_MS = 15_000;
+
+/** Espera a vez no limite. Se o controle falhar, não chama: na dúvida, o Zendesk fica livre. */
+async function esperarVez(caminho: string, esperaMs: number) {
+  const regra = regraDe(caminho), ate = Date.now() + esperaMs;
+  for (;;) {
+    const { data, error } = await supabaseAdmin.rpc("zendesk_reservar", {
+      p_endpoint: regra.nome, p_intervalo_ms: regra.intervaloMs, p_por_dia: regra.porDia, p_geral_ms: GERAL.intervaloMs, p_geral_dia: GERAL.porDia,
+    }).single<{ espera_ms: number; motivo: string }>();
+    if (error || !data) throw new ZendeskEmPausa(`O controle de limite do Zendesk não respondeu, então nada foi chamado: ${error?.message ?? "sem resposta"}`);
+    if (data.espera_ms === 0) return;
+    if (data.motivo === "dia") throw new ZendeskEmPausa("O CRM já usou o limite de hoje no Zendesk. Volta amanhã.");
+    if (Date.now() + data.espera_ms > ate) {
+      const min = Math.ceil(data.espera_ms / 60_000);
+      throw new ZendeskEmPausa(data.motivo.startsWith("pausa: ") ? `Leitura em pausa por ${min} min: ${data.motivo.slice(7)}.` : "O Zendesk já está sendo lido agora. Tente de novo em um minuto.");
+    }
+    await dormir(data.espera_ms + 50);
+  }
+}
+
+async function pausar(ms: number, motivo: string) {
+  console.warn(`[zendesk] pausa de ${Math.round(ms / 1000)}s: ${motivo}`);
+  const { error } = await supabaseAdmin.rpc("zendesk_pausar", { p_ms: Math.round(ms), p_motivo: motivo });
+  if (error) console.error(`[zendesk] não guardou a pausa: ${error.message}`);
+}
+
+/** A única saída para o Zendesk. Nunca repete sozinha uma chamada que falhou. */
+async function chamar(caminho: string, opcoes: RequestInit & { esperaMs?: number; prazoMs?: number } = {}): Promise<Response> {
+  const { esperaMs = ESPERA_MS, prazoMs = 30_000, ...init } = opcoes;
+  const { base } = credenciais();
+  await esperarVez(caminho, esperaMs);
+  let r: Response;
+  try {
+    r = await fetch(`${base}${caminho}`, { ...init, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(prazoMs) });
+  } catch {
+    await pausar(5 * 60_000, "o Zendesk não respondeu");
+    throw new ZendeskEmPausa("O Zendesk não respondeu. A leitura volta em 5 minutos.");
+  }
+  const pausa = pausaDaResposta(r.status, r.headers, Date.now());
+  if (pausa) await pausar(pausa.ms, pausa.motivo);
+  if (pausa && (r.status === 429 || r.status >= 500)) throw new ZendeskEmPausa(`Leitura em pausa por ${Math.ceil(pausa.ms / 60_000)} min: ${pausa.motivo}.`);
+  return r;
 }
 
 function credenciais() {
@@ -57,13 +108,12 @@ export function estadoConfere(cookie: string | undefined, estado: string | null)
 
 type Tokens = { access_token: string; refresh_token: string; expires_in?: number; scope?: string };
 async function pedirToken(campos: Record<string, string>): Promise<Tokens> {
-  const { base, id, segredo } = credenciais();
-  const r = await fetch(`${base}/oauth/tokens`, {
+  const { id, segredo } = credenciais();
+  const r = await chamar("/oauth/tokens", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ client_id: id, client_secret: segredo, scope: ESCOPOS.join(" "), expires_in: ACESSO_SEG, refresh_token_expires_in: RENOVACAO_SEG, ...campos }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
+    prazoMs: 15_000,
   });
   const corpo = await r.json().catch(() => ({}));
   if (corpo.error === "invalid_grant") throw new ReconectarZendesk();
@@ -92,6 +142,18 @@ export async function situacaoZendesk() {
   return data;
 }
 
+/** Quanto o CRM usou hoje e se está em pausa. */
+export async function usoDoZendesk() {
+  const [uso, pausa] = await Promise.all([
+    supabaseAdmin.from("zendesk_limite").select("dia, no_dia").eq("endpoint", "geral").maybeSingle(),
+    supabaseAdmin.from("zendesk_pausa").select("ate, motivo, desde").eq("id", 1).maybeSingle(),
+  ]);
+  const erro = uso.error ?? pausa.error;
+  if (erro) throw new Error(`Falha ao ler o uso: ${erro.message}`);
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  return { hoje: uso.data?.dia === hoje ? uso.data.no_dia as number : 0, porDia: GERAL.porDia, porMinuto: 60_000 / GERAL.intervaloMs, pausa: pausa.data as { ate: string; motivo: string; desde: string } | null };
+}
+
 async function lerConexao() {
   const { data, error } = await supabaseAdmin.from("zendesk_conexao").select("acesso, acesso_ate, renovacao").maybeSingle();
   if (error) throw new Error(`Falha ao ler a conexão: ${error.message}`);
@@ -117,25 +179,23 @@ async function tokenDeAcesso(): Promise<string> {
   }
 }
 
-async function buscar<T>(caminho: string, token: string): Promise<T> {
-  const r = await fetch(`${credenciais().base}${caminho}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(30_000),
-  });
+async function buscar<T>(caminho: string, token: string, esperaMs?: number): Promise<T> {
+  const r = await chamar(caminho, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, esperaMs });
   if (r.status === 401) throw new ReconectarZendesk();
   if (!r.ok) throw new Error(`Zendesk respondeu ${r.status} em ${caminho.split("?")[0]}`);
   return r.json() as Promise<T>;
 }
 
-/** Lê um endereço da API, ex.: "/api/v2/tickets/count.json". */
-export async function lerZendesk<T>(caminho: string): Promise<T> {
-  return buscar<T>(caminho, await tokenDeAcesso());
+/** Lê um endereço da API, ex.: "/api/v2/tickets/count.json". O endereço precisa ter limite em limite.ts. */
+export async function lerZendesk<T>(caminho: string, esperaMs?: number): Promise<T> {
+  return buscar<T>(caminho, await tokenDeAcesso(), esperaMs);
 }
 
 /** Revoga o acesso no Zendesk e apaga os tokens daqui. Se o Zendesk não responder, apaga do mesmo jeito. */
 export async function desconectarZendesk() {
   try {
-    await fetch(`${credenciais().base}/api/v2/oauth/tokens/current.json`, {
-      method: "DELETE", headers: { Authorization: `Bearer ${await tokenDeAcesso()}` }, signal: AbortSignal.timeout(10_000),
+    await chamar("/api/v2/oauth/tokens/current.json", {
+      method: "DELETE", headers: { Authorization: `Bearer ${await tokenDeAcesso()}` }, prazoMs: 10_000,
     });
   } catch { /* segue e apaga */ }
   const { error } = await supabaseAdmin.from("zendesk_conexao").delete().eq("id", 1);

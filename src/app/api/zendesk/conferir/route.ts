@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { exigirAdmin } from "@/lib/adminApi";
-import { situacaoZendesk } from "@/lib/zendesk/client";
+import { situacaoZendesk, usoDoZendesk } from "@/lib/zendesk/client";
 import { conferirZendesk } from "@/lib/zendesk/conferencia";
 
 export const maxDuration = 60;
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   if (negado) return negado;
   const corpo = await request.json().catch(() => null);
   try {
-    return NextResponse.json(corpo?.ler ? { conferencia: await conferirZendesk() } : { conexao: await situacaoZendesk() });
+    return NextResponse.json(corpo?.ler ? { conferencia: await conferirZendesk() } : { conexao: await situacaoZendesk(), uso: await usoDoZendesk() });
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 300) : "Erro inesperado";
     console.error(`[zendesk] conferir: ${msg}`);

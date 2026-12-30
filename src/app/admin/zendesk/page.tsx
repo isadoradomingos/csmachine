@@ -10,6 +10,7 @@ import { fetchAdmin } from "@/lib/fetchAdmin";
 import type { Achado, Conferencia } from "@/lib/zendesk/conferencia";
 
 type Conexao = { usuario: string | null; papel: string | null; escopos: string | null; precisa_reconectar: boolean; conectado_em: string };
+type Uso = { hoje: number; porDia: number; porMinuto: number; pausa: { ate: string; motivo: string; desde: string } | null };
 const VOLTA: Record<string, string> = {
   negado: "A autorização foi cancelada no Zendesk.",
   escopo: "O Zendesk liberou mais permissões do que o combinado, então nada foi guardado. O cliente OAuth deve ter só tickets:read, organizations:read e users:read.",
@@ -17,6 +18,7 @@ const VOLTA: Record<string, string> = {
 };
 const PAPEL: Record<string, string> = { admin: "administrador", agent: "agente", "end-user": "usuário final" };
 const STATUS: Record<string, string> = { new: "Novo", open: "Aberto", pending: "Pendente", hold: "Em espera", solved: "Resolvido", closed: "Fechado" };
+const hora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const num = (v: number | null) => v?.toLocaleString("pt-BR") ?? "—";
 
 async function pedir(rota: string, corpo: unknown = {}) {
@@ -32,12 +34,13 @@ export default function PaginaZendesk() {
 function Zendesk() {
   const volta = useSearchParams().get("conexao") ?? "";
   const [conexao, setConexao] = useState<Conexao | null | undefined>(undefined);
+  const [uso, setUso] = useState<Uso | null>(null);
   const [teste, setTeste] = useState<Conferencia | null>(null);
   const [ocupado, setOcupado] = useState<"conectar" | "testar" | "desconectar" | null>(null);
   const [erro, setErro] = useState(VOLTA[volta] ?? "");
 
   useEffect(() => {
-    pedir("conferir").then(({ r, erro }) => { setConexao(r?.conexao ?? null); if (erro) setErro(erro); });
+    pedir("conferir").then(({ r, erro }) => { setConexao(r?.conexao ?? null); setUso(r?.uso ?? null); if (erro) setErro(erro); });
   }, []);
 
   async function agir(acao: "conectar" | "testar" | "desconectar") {
@@ -47,11 +50,9 @@ function Zendesk() {
     if (r && acao === "conectar") { window.location.href = r.url; return; }
     if (r && acao === "testar") setTeste(r.conferencia);
     if (r && acao === "desconectar") { setTeste(null); setConexao(null); }
-    if (erro) {
-      setErro(erro);
-      const situacao = await pedir("conferir"); // a leitura pode ter descoberto que o acesso venceu
-      if (situacao.r) setConexao(situacao.r.conexao);
-    }
+    if (erro) setErro(erro);
+    const situacao = await pedir("conferir"); // atualiza o uso, e a leitura pode ter descoberto que o acesso venceu
+    if (situacao.r) { setConexao(situacao.r.conexao); setUso(situacao.r.uso); }
     setOcupado(null);
   }
 
@@ -80,10 +81,18 @@ function Zendesk() {
         </Quadro>
       )}
 
+      {uso && (
+        <Quadro titulo="Uso do Zendesk" nota="O limite do Zendesk é da conta inteira. O CRM lê devagar, uma chamada de cada vez, e para sozinho antes de atrapalhar o atendimento.">
+          <p className="text-sm text-gray-700">{num(uso.hoje)} de {num(uso.porDia)} chamadas hoje, com no máximo {uso.porMinuto} por minuto.</p>
+          {uso.pausa && (new Date(uso.pausa.ate) > new Date()
+            ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Leitura em pausa até {hora(uso.pausa.ate)}: {uso.pausa.motivo}. Volta sozinha.</p>
+            : <p className="mt-1 text-sm text-gray-500">Última pausa em {hora(uso.pausa.desde)}: {uso.pausa.motivo}.</p>)}
+        </Quadro>
+      )}
+
       {teste && (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Kpi rotulo="Tickets no Zendesk" valor={num(teste.tickets)} />
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
             <Kpi rotulo="Organizações" valor={num(teste.organizacoes)} />
             <Kpi rotulo="Com organização" valor={`${teste.comOrganizacao} de ${teste.amostra}`} />
             <Kpi rotulo="Com nota de satisfação" valor={`${teste.comNota} de ${teste.amostra}`} />

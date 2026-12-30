@@ -3,13 +3,15 @@
 
 import "server-only";
 import { supabaseAdmin } from "@/lib/adminApi";
-import { lerZendesk } from "@/lib/zendesk/client";
+import { lerZendesk, ZendeskEmPausa } from "@/lib/zendesk/client";
 import { varrer, type Leitura, type PaginaZendesk, type TicketZendesk } from "@/lib/zendesk/varredura";
 
 const INICIO = "2026-09-01T03:00:00Z"; // três meses completos antes de dezembro
 /** O grupo do Suporte Técnico. É o único que conta no Health Score: mensagens em massa, CS e jurídico ficam de fora. */
 export const GRUPO_SUPORTE = 53435252801179;
-const PRAZO_MS = 130_000;
+const PRAZO_MS = 70_000;
+/** Quanto a leitura espera se a conta do Zendesk estiver com muito uso, antes de deixar o resto para a próxima vez. */
+const ESPERA_MS = 70_000;
 const ORG_VALE_MS = 7 * 86_400_000;
 
 type Organizacao = { id: number; external_id: string | null; organization_fields?: Record<string, unknown> | null };
@@ -31,7 +33,7 @@ async function atualizarOrganizacoes(ids: number[]) {
   falha("ler as organizações", error);
   const conhecidas = new Set((data ?? []).map(o => Number(o.id))), faltam = ids.filter(i => !conhecidas.has(i));
   if (!faltam.length) return;
-  const { organizations } = await lerZendesk<{ organizations: Organizacao[] }>(`/api/v2/organizations/show_many.json?ids=${faltam.join(",")}`);
+  const { organizations } = await lerZendesk<{ organizations: Organizacao[] }>(`/api/v2/organizations/show_many.json?ids=${faltam.join(",")}`, ESPERA_MS);
   const lida_em = new Date().toISOString();
   falha("gravar as organizações", (await supabaseAdmin.from("zendesk_organizacoes").upsert(organizations.map(o => ({ id: o.id, codigo: codigoDa(o), lida_em })))).error);
 }
@@ -47,13 +49,19 @@ export async function sincronizarTickets() {
   const { data, error } = await supabaseAdmin.from("zendesk_leitura").select("lido_ate, cursor, parar_em, comecou_em, terminou_em").maybeSingle();
   falha("ler a situação da leitura", error);
   const leitura: Leitura = data ?? { lido_ate: null, cursor: null, parar_em: null, comecou_em: null, terminou_em: null };
+  let pausa: string | null = null;
   const r = await varrer(leitura, INICIO, Date.now() + PRAZO_MS, {
     agora: Date.now,
-    ler: cursor => lerZendesk<PaginaZendesk>(`/api/v2/tickets.json?sort=-updated_at&page[size]=100${cursor ? `&page[after]=${encodeURIComponent(cursor)}` : ""}`),
+    ler: cursor => lerZendesk<PaginaZendesk>(`/api/v2/tickets.json?sort=-updated_at&page[size]=100${cursor ? `&page[after]=${encodeURIComponent(cursor)}` : ""}`, ESPERA_MS),
     gravar,
     salvar: async l => falha("salvar a situação da leitura", (await supabaseAdmin.from("zendesk_leitura").upsert({ id: 1, ...l })).error),
+  }).catch(err => {
+    // Em pausa: o que já foi lido está gravado, e a próxima leitura continua da mesma página
+    if (!(err instanceof ZendeskEmPausa)) throw err;
+    pausa = err.message;
+    return { lidos: 0, completo: false };
   });
-  return { ...r, ...(await situacaoTickets()) };
+  return { ...r, pausa, ...(await situacaoTickets()) };
 }
 
 /** Totais para conferir a leitura: nenhum ticket aparece. */
