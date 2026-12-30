@@ -11,6 +11,8 @@ export type DadosHS = {
   /** Por código e operação ("123|Corridas"), da nota mais recente para a mais antiga. */
   notas: Map<string, number[]>;
 };
+/** Central que entrou dentro da janela e ainda não rodou. */
+export type SemNota = Pick<EntradaCentral, "codigo" | "nome" | "rede" | "operacao" | "plano" | "matriz" | "ativa">;
 /**
  * "planilha" repete as contas de hoje, para conferir: em Entregas as paradas entram só nas finalizadas, e a central
  * suspensa aparece sem corridas e sem suspensões.
@@ -52,7 +54,7 @@ export function montarEntrada(d: DadosHS, referencia: string, modo: ModoHS) {
   const suspensoes = indice(d.suspensoes, id), funcoes = indice(d.funcionalidades, id), comDesafio = new Set(d.desafios.map(id));
 
   const centrais: EntradaCentral[] = [];
-  let naoAvaliadas = 0;
+  const naoAvaliadas: SemNota[] = [], nomesDasRedes = new Map<string, string>();
   for (const b of d.bandeiras) {
     const codigo = codigoDe(b.cod_interno), chave = texto(b.id);
     if (!codigo || sim(b.bandeira_interna) || !["Ativa", "Suspensa"].includes(texto(b.status_bandeira))) continue;
@@ -72,10 +74,15 @@ export function montarEntrada(d: DadosHS, referencia: string, modo: ModoHS) {
       };
     });
     const ativacao = texto(b.data_ativacao).slice(0, 10) || null;
+    const matriz = matrizDe(b);
+    nomesDasRedes.set(texto(matriz.id), texto(matriz.nome));
     // Entrou dentro da janela e ainda não rodou: não dá para avaliar
-    if (mensal.every(m => m.finalizadas == null) && (!ativacao || ativacao >= `${meses[0]}-01`)) { naoAvaliadas++; continue; }
+    if (mensal.every(m => m.finalizadas == null) && (!ativacao || ativacao >= `${meses[0]}-01`)) {
+      naoAvaliadas.push({ codigo, nome: texto(b.nome), rede: texto(matriz.id), operacao, plano: texto(b.tipo_licenca), matriz: matriz === b, ativa: texto(b.status_bandeira) === "Ativa" });
+      continue;
+    }
 
-    const matriz = matrizDe(b), cidade = cidades.get(texto(b.cidade_id)), f = funcoes.get(chave);
+    const cidade = cidades.get(texto(b.cidade_id)), f = funcoes.get(chave);
     const pagamentos = new Set(texto(f?.pagamentos).split(","));
     centrais.push({
       codigo, nome: texto(b.nome), rede: texto(matriz.id), operacao, plano: texto(b.tipo_licenca), matriz: matriz === b,
@@ -98,5 +105,5 @@ export function montarEntrada(d: DadosHS, referencia: string, modo: ModoHS) {
     const matriz = matrizDe(b), k = `${texto(matriz.id)}|${operacaoDe(b.tipo_bandeira_servico)}`;
     if (matriz !== b) filiaisDesativadas.set(k, (filiaisDesativadas.get(k) ?? 0) + 1);
   }
-  return { centrais, filiaisDesativadas, naoAvaliadas };
+  return { centrais, filiaisDesativadas, naoAvaliadas, nomesDasRedes };
 }

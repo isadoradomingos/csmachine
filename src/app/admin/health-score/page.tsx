@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { carregarScores, limparBase } from "@/lib/base";
-import Pagina, { TituloPagina } from "@/components/Pagina";
+import Pagina, { Abas, TituloPagina } from "@/components/Pagina";
+import MotorRodagem from "@/components/MotorRodagem";
 import ImportarHealthScore from "@/components/ImportarHealthScore";
 
 type ResumoBanda = { Verde: number; Amarelo: number; Vermelho: number; "N/A": number };
@@ -18,6 +19,7 @@ export default function HealthScorePage() {
   const [resumoRede, setResumoRede] = useState<ResumoBanda | null>(null);
   const [ultimaImportacao, setUltimaImportacao] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [aba, setAba] = useState<"motor" | "planilha">("motor");
 
   // Carrega o resumo das redes já importadas
   const carregarResumo = useCallback(async () => {
@@ -53,14 +55,18 @@ export default function HealthScorePage() {
 
   return (
     <Pagina>
-        <TituloPagina voltar={{ rotulo: "Admin", href: "/admin" }} titulo="Health Score" descricao="Importe a planilha do mês e confira como as marcas ficaram distribuídas." />
+        <TituloPagina voltar={{ rotulo: "Admin", href: "/admin" }} titulo="Health Score" descricao="Calcule o mês, confira o que muda e publique as notas para todo o CRM." />
 
-        {/* Importar planilha */}
+        <Abas ativa={aba} aoMudar={setAba} abas={[{ id: "motor", rotulo: "Motor de rodagem" }, { id: "planilha", rotulo: "Importar planilha" }]} />
+
+        {aba === "motor" && <MotorRodagem aoPublicar={carregarResumo} />}
+
+        {aba === "planilha" && <>
         <div className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
           <p className="text-sm font-semibold text-gray-700 mb-1">Importar planilha do Health Score</p>
           <p className="text-xs text-gray-400 mb-4">
             Suba a planilha (.xlsx ou .csv) com as abas de Rede e Central. O Health Score já vem calculado —
-            a importação apenas lê e grava os dados. Reimportar substitui a base anterior.
+            a importação apenas lê e grava os dados. Importar substitui as notas que estão no ar.
           </p>
           <ImportarHealthScore onConcluido={() => carregarResumo()} />
         </div>
@@ -73,7 +79,7 @@ export default function HealthScorePage() {
             <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
               <p className="text-sm font-medium text-gray-700">Distribuição das marcas por banda</p>
               {ultimaImportacao && (
-                <p className="text-xs text-gray-400">Importado em {new Date(ultimaImportacao).toLocaleString("pt-BR")}</p>
+                <p className="text-xs text-gray-400">Atualizado em {new Date(ultimaImportacao).toLocaleString("pt-BR")}</p>
               )}
             </div>
             <p className="text-xs text-gray-400 mb-4">{totalRedes} marcas classificadas</p>
@@ -96,6 +102,7 @@ export default function HealthScorePage() {
             <p className="text-sm text-gray-500">Nenhum dado importado ainda. Suba a planilha acima para começar.</p>
           </div>
         )}
+        </>}
       </Pagina>
   );
 }
