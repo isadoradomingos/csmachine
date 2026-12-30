@@ -11,8 +11,11 @@ export type DadosHS = {
   /** Por código e operação ("123|Corridas"), da nota mais recente para a mais antiga. */
   notas: Map<string, number[]>;
 };
-/** "planilha" repete a conta de hoje em Entregas; "corrigido" usa as perdidas que já vêm prontas do Lakehouse. */
-export type ModoPerdidas = "planilha" | "corrigido";
+/**
+ * "planilha" repete as contas de hoje, para conferir: em Entregas as paradas entram só nas finalizadas, e a central
+ * suspensa aparece sem corridas e sem suspensões. "corrigido" usa as perdidas do Lakehouse e o que a suspensa rodou.
+ */
+export type ModoHS = "planilha" | "corrigido";
 
 const PAGAMENTOS: Record<string, Funcionalidade> = {
   1: "dinheiro", 2: "debito_maquina", 3: "credito_maquina", 4: "eticket", 5: "voucher", 7: "cartao_app", 8: "faturado", 9: "pix",
@@ -29,7 +32,7 @@ export function janela(referencia: string): string[] {
   return [3, 2, 1].map(n => new Date(Date.UTC(a, m - 1 - n, 1)).toISOString().slice(0, 7));
 }
 
-export function montarEntrada(d: DadosHS, referencia: string, modo: ModoPerdidas) {
+export function montarEntrada(d: DadosHS, referencia: string, modo: ModoHS) {
   const meses = janela(referencia);
   const porId = new Map(d.bandeiras.map(b => [texto(b.id), b]));
   const matrizDe = (b: Linha): Linha => {
@@ -51,12 +54,13 @@ export function montarEntrada(d: DadosHS, referencia: string, modo: ModoPerdidas
   for (const b of d.bandeiras) {
     const codigo = codigoDe(b.cod_interno), chave = texto(b.id);
     if (!codigo || sim(b.bandeira_interna) || !["Ativa", "Suspensa"].includes(texto(b.status_bandeira))) continue;
+    const semDados = modo === "planilha" && texto(b.status_bandeira) === "Suspensa";
     const operacao = operacaoDe(b.tipo_bandeira_servico), empresas: number[] = [];
     const mensal = meses.map((mes): MesHS => {
       const c = cobranca.get(`${chave}|${mes}`), p = pessoas.get(`${chave}|${mes}`), daCobranca = numero(c?.totais);
       // Central que não é cobrada direto vem zerada na cobrança: vale a contagem das solicitações
       const v = daCobranca ? c : p, solicitadas = numero(v?.totais);
-      if (!v || !solicitadas) return { finalizadas: null, canceladas: null, motoristas: null, passageiros: null };
+      if (semDados || !v || !solicitadas) return { finalizadas: null, canceladas: null, motoristas: null, passageiros: null };
       // Em Entregas, cada parada adicional conta como uma entrega feita
       const finalizadas = (numero(v.finalizadas) ?? 0) + (operacao === "Entregas" ? numero(v.paradas) ?? 0 : 0);
       empresas.push(numero(p?.empresas) ?? 0);
@@ -75,7 +79,7 @@ export function montarEntrada(d: DadosHS, referencia: string, modo: ModoPerdidas
       codigo, nome: texto(b.nome), rede: texto(matriz.id), operacao, plano: texto(b.tipo_licenca), matriz: matriz === b,
       ativa: texto(b.status_bandeira) === "Ativa", ativacao, cluster: d.clusters.get(codigo) ?? null, meses: mensal,
       empresas: empresas.length ? empresas.reduce((s, n) => s + n, 0) / empresas.length : null,
-      suspensoes: numero(suspensoes.get(chave)?.n) ?? 0,
+      suspensoes: semDados ? 0 : numero(suspensoes.get(chave)?.n) ?? 0,
       concorrente: sim(cidade?.tem_99) || sim(cidade?.tem_uber), populacao: numero(cidade?.populacao), densidade: numero(cidade?.densidade_demografica),
       funcionalidades: {
         ...Object.fromEntries(Object.entries(PAGAMENTOS).map(([tipo, nome]) => [nome, pagamentos.has(tipo)])),

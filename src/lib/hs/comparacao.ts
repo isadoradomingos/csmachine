@@ -3,7 +3,7 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/adminApi";
 import { lerDados, lerRegras, lerTudo } from "./dados";
-import { codigoDe, montarEntrada, type ModoPerdidas } from "./entrada";
+import { codigoDe, montarEntrada, type ModoHS } from "./entrada";
 import { calcularHealthScore, type BandaHS } from "./motor";
 
 type Planilha = Record<string, string | number | null>;
@@ -28,10 +28,11 @@ function comparar<T extends { banda: BandaHS }>(notas: T[], planilha: Map<string
   };
   const bandas: Record<string, number> = {};
   for (const [n, p] of pares) { const k = `${p.banda} > ${n.banda}`; bandas[k] = (bandas[k] ?? 0) + 1; }
-  return { comparadas: pares.length, soNoMotor: notas.length - pares.length, soNaPlanilha: planilha.size - pares.length, bandas, criterios: Object.fromEntries(Object.entries(criterios).map(([c, f]) => [c, criterio(c, f)])) };
+  const trocaram = pares.filter(([n, p]) => p.banda !== n.banda).map(([n, p]) => [chave(n), p.banda, n.banda]);
+  return { trocaram, comparadas: pares.length, soNoMotor: notas.length - pares.length, soNaPlanilha: planilha.size - pares.length, bandas, criterios: Object.fromEntries(Object.entries(criterios).map(([c, f]) => [c, criterio(c, f)])) };
 }
 
-export async function compararComPlanilha(referencia: string, modo: ModoPerdidas) {
+export async function compararComPlanilha(referencia: string, modo: ModoHS) {
   const inicio = Date.now();
   const [regras, dados, linhas] = await Promise.all([
     lerRegras(referencia), lerDados(referencia),
