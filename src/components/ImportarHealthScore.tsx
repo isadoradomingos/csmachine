@@ -3,6 +3,7 @@
 import { useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
+import { gravarEvolucao, mesAnterior, rotuloMes } from "@/lib/evolucaoHs";
 
 // ---------- helpers de parsing ----------
 function num(v: unknown): number | null {
@@ -48,6 +49,9 @@ function abaParaObjetos(matriz: unknown[][], headerIdx: number): LinhaHS[] {
   return out;
 }
 
+const ultimosMeses = (corrente: string) => { const l = [corrente]; while (l.length < 12) l.push(mesAnterior(l[l.length - 1])); return l; };
+const mesDeHoje = () => `${new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 7)}-01`;
+
 export default function ImportarHealthScore({ onConcluido }: { onConcluido?: (redes: number, centrais: number) => void }) {
   const [arquivo, setArquivo] = useState<string>("");
   const [redes, setRedes] = useState<LinhaHS[]>([]);
@@ -57,6 +61,8 @@ export default function ImportarHealthScore({ onConcluido }: { onConcluido?: (re
   const [gravando, setGravando] = useState(false);
   const [progresso, setProgresso] = useState("");
   const [concluido, setConcluido] = useState(false);
+  const [corrente] = useState(mesDeHoje);
+  const [mes, setMes] = useState(""); // vazio: a pessoa ainda não escolheu
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -109,6 +115,7 @@ export default function ImportarHealthScore({ onConcluido }: { onConcluido?: (re
   }
 
   async function gravar() {
+    if (!mes) { setErro("Escolha de qual mês são as notas."); return; }
     setGravando(true); setErro(""); setProgresso("Preparando...");
 
     // Monta as linhas no formato do banco
@@ -171,6 +178,20 @@ export default function ImportarHealthScore({ onConcluido }: { onConcluido?: (re
       parcial: false,
     }));
 
+    // Mês anterior: entra só na evolução; as notas que estão no ar não mudam
+    if (mes !== corrente) {
+      try {
+        setProgresso("Guardando no histórico...");
+        await gravarEvolucao(mes, [...linhasRede, ...linhasCen]);
+        setConcluido(true);
+        onConcluido?.(linhasRede.length, linhasCen.length);
+      } catch (err) {
+        setErro(`Erro ao gravar: ${(err as { message?: string })?.message ?? "tente de novo"}`);
+      }
+      setGravando(false); setProgresso("");
+      return;
+    }
+
     try {
       // 1) limpa a base antiga
       setProgresso("Limpando base anterior...");
@@ -188,6 +209,9 @@ export default function ImportarHealthScore({ onConcluido }: { onConcluido?: (re
       }
 
       setProgresso("");
+
+      // A nota de cada central no mês, para o gráfico de evolução. Se falhar, a rodagem das 7h grava de novo.
+      await gravarEvolucao(corrente, [...linhasRede, ...linhasCen]).catch(e => console.warn("Não foi possível guardar a evolução:", e?.message));
 
       // Salva um snapshot mensal da distribuição por banda (histórico de evolução).
       // Conta as REDES por banda (mesma base do gráfico de Saúde da carteira).
@@ -302,7 +326,7 @@ export default function ImportarHealthScore({ onConcluido }: { onConcluido?: (re
   }
 
   function cancelar() {
-    setArquivo(""); setRedes([]); setCentrais([]); setNaoAvaliadas([]); setErro(""); setConcluido(false);
+    setArquivo(""); setMes(""); setRedes([]); setCentrais([]); setNaoAvaliadas([]); setErro(""); setConcluido(false);
   }
 
   // ---------- render ----------
@@ -313,7 +337,7 @@ export default function ImportarHealthScore({ onConcluido }: { onConcluido?: (re
           <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
         </div>
         <p className="text-sm font-medium text-gray-900">Dados importados com sucesso!</p>
-        <p className="text-xs text-gray-500 mt-1">{redes.length} redes e {centrais.length + naoAvaliadas.length} centrais gravadas{naoAvaliadas.length > 0 ? ` (${naoAvaliadas.length} sem nota)` : ""}.</p>
+        <p className="text-xs text-gray-500 mt-1">{mes === corrente ? `${redes.length} redes e ${centrais.length + naoAvaliadas.length} centrais gravadas${naoAvaliadas.length > 0 ? ` (${naoAvaliadas.length} sem nota)` : ""}.` : `As notas de ${rotuloMes(mes, "long")} entraram no gráfico de evolução. As que estão no ar não mudaram.`}</p>
         <button onClick={cancelar} className="mt-4 text-sm px-4 py-2 rounded-lg border border-slate-300 text-gray-600 hover:bg-slate-100 bg-cartao">
           Importar outro arquivo
         </button>
@@ -365,6 +389,14 @@ export default function ImportarHealthScore({ onConcluido }: { onConcluido?: (re
               </tbody>
             </table>
           </div>
+
+          <label className="block text-sm text-gray-700 mb-3">
+            De qual mês são estas notas?
+            <select value={mes} onChange={e => { setMes(e.target.value); setErro(""); }} disabled={gravando} className="mt-1 block w-full sm:w-72 rounded-lg border border-gray-300 bg-cartao px-3 py-2 text-sm text-gray-900">
+              <option value="">Escolha o mês</option>
+              {ultimosMeses(corrente).map(m => <option key={m} value={m}>{rotuloMes(m, "long")}{m === corrente ? " (troca as notas no ar)" : " (só na evolução)"}</option>)}
+            </select>
+          </label>
 
           {erro && <p className="text-xs text-red-500 mb-3">{erro}</p>}
 

@@ -7,6 +7,7 @@ import type { Client } from "@/lib/types";
 import { operacaoLabel, OPERACOES } from "@/lib/labels";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
+import EvolucaoCentral from "@/components/EvolucaoCentral";
 import Pagina, { TituloPagina, Abas, BOTAO, BOTAO_SECUNDARIO } from "@/components/Pagina";
 import SeloSuspensa from "@/components/SeloSuspensa";
 import BugsCentral from "@/components/BugsCentral";
@@ -266,7 +267,7 @@ export default function ClientPage() {
   const [activeTab, setActiveTab] = useState<"contatos" | "health" | "bugs" | "pesquisas" | "atlas" | "historico">(
     searchParams.get("aba") === "bugs" ? "bugs" : searchParams.get("aba") === "pesquisas" ? "pesquisas" : "contatos"
   );
-  const [healthScore, setHealthScore] = useState<{ score: number | null; banda: string; nps: number | null; suporte: number | null; saude_filiais: number | null; operacao: string; rede: string; n_centrais: number | null } | null>(null);
+  const [healthScore, setHealthScore] = useState<{ score: number | null; banda: string; nps: number | null; suporte: number | null; saude_filiais: number | null; operacao: string; rede: string; n_centrais: number | null; codigo_matriz: string | null } | null>(null);
   const [centraisRede, setCentraisRede] = useState<CentralHS[]>([]);
   const [centralExpandida, setCentralExpandida] = useState<string | null>(null);
   const [healthCarregando, setHealthCarregando] = useState(true);
@@ -359,7 +360,7 @@ export default function ClientPage() {
     if (redePorMatriz && redePorMatriz.length > 0) {
       const r = redePorMatriz[0] as RedeRow;
       nomeRede = r.rede;
-      setHealthScore({ score: r.score, banda: r.banda, nps: r.nps, suporte: r.suporte, saude_filiais: r.saude_filiais, operacao: r.operacao, rede: r.rede, n_centrais: r.n_centrais });
+      setHealthScore({ score: r.score, banda: r.banda, nps: r.nps, suporte: r.suporte, saude_filiais: r.saude_filiais, operacao: r.operacao, rede: r.rede, n_centrais: r.n_centrais, codigo_matriz: r.codigo_matriz });
     } else {
       // acha a central pelo código e descobre a rede dela
       const { data: central } = await supabase
@@ -371,7 +372,7 @@ export default function ClientPage() {
           .from("hs_scores").select(camposRede).eq("tipo", "rede").eq("rede", nomeRede).limit(1);
         if (redeDaCentral && redeDaCentral.length > 0) {
           const r = redeDaCentral[0] as RedeRow;
-          setHealthScore({ score: r.score, banda: r.banda, nps: r.nps, suporte: r.suporte, saude_filiais: r.saude_filiais, operacao: r.operacao, rede: r.rede, n_centrais: r.n_centrais });
+          setHealthScore({ score: r.score, banda: r.banda, nps: r.nps, suporte: r.suporte, saude_filiais: r.saude_filiais, operacao: r.operacao, rede: r.rede, n_centrais: r.n_centrais, codigo_matriz: r.codigo_matriz });
         } else {
           setHealthScore(null);
         }
@@ -1041,6 +1042,13 @@ export default function ClientPage() {
                         </div>
                       );
                     })()}
+
+                    {client?.bandeira?.trim() && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">Evolução</p>
+                        <EvolucaoCentral codigo={client.bandeira.trim()} codigoRede={healthScore.codigo_matriz} />
+                      </div>
+                    )}
 
                     {/* Lista de centrais da rede (matriz + filiais), expansível */}
                     <div>

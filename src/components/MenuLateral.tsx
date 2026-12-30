@@ -38,6 +38,12 @@ const ITENS: Item[] = [
     ),
   },
   {
+    href: "/health-score",
+    rotulo: "Health Score",
+    soAdmin: false,
+    icone: <path d="M22 12h-4l-3 8L9 4l-3 8H2" />,
+  },
+  {
     href: "/migrados",
     rotulo: "Clientes migrados",
     soAdmin: false,

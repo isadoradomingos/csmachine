@@ -10,7 +10,7 @@ import { limparBase } from "@/lib/base";
 import type { Bandas, Mudanca, ResumoRodada } from "@/lib/hs/rodadaRegras";
 
 type Rodada = { id: number; referencia: string; origem: "motor" | "planilha"; regras: string | null; centrais: number; redes: number; nota_media: number | null; calculada_em: string; publicada_em: string | null };
-type Estado = { referencia: string; rascunho: (Rodada & { resumo: ResumoRodada | null }) | null; publicadas: Rodada[]; noArDesde: string | null };
+type Estado = { referencia: string; rascunho: (Rodada & { resumo: ResumoRodada | null }) | null; publicadas: Rodada[]; noArDesde: string | null; automatica: { rodou_em: string; publicou: boolean; mensagem: string | null } | null; pausada: boolean };
 type Acao = "ver" | "calcular" | "publicar";
 
 const CARTAO = "bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6";
@@ -59,7 +59,7 @@ export default function MotorRodagem({ aoPublicar }: { aoPublicar?: () => void }
 
   if (!estado) return ocupado ? <div className="h-40 animate-pulse rounded-2xl bg-slate-200" /> : <Mensagem msg={msg} />;
 
-  const { rascunho, publicadas } = estado, resumo = rascunho?.resumo ?? null;
+  const { rascunho, publicadas, automatica, pausada } = estado, resumo = rascunho?.resumo ?? null;
   const noAr = publicadas.find(p => p.publicada_em === estado.noArDesde) ?? null;
   const mes = mesDe(rascunho?.referencia ?? estado.referencia), vencido = Boolean(rascunho && rascunho.referencia !== estado.referencia);
   const pendentes = resumo?.avisos.reduce((s, a) => s + a.itens.length, 0) ?? 0, graves = resumo?.avisos.filter(a => a.grave) ?? [];
@@ -76,23 +76,32 @@ export default function MotorRodagem({ aoPublicar }: { aoPublicar?: () => void }
 
       <Mensagem msg={msg} />
 
+      <section className={CARTAO}>
+        <div>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-gray-900">Rodagem automática</h2><span className={`text-xs font-medium rounded-full px-2 py-0.5 whitespace-nowrap ${pausada ? "bg-amber-100 text-amber-700" : automatica && !automatica.publicou ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{pausada ? "Pausada" : automatica && !automatica.publicou ? "Precisa de atenção" : "Ligada"}</span></div>
+          <p className="text-sm text-gray-500 mt-0.5">Todo dia às 7h, o motor calcula e publica as notas sozinho. Se os dados vierem incompletos ou muitas redes mudarem de uma vez, ele espera a sua conferência.</p>
+          {automatica && <p className="text-sm text-gray-700 mt-2">Última: {quando(automatica.rodou_em)}, {automatica.publicou ? "publicada" : "não publicada"}.{automatica.mensagem && ` ${automatica.mensagem}`}</p>}
+        </div>
+      </section>
+      {pausada && <p className="text-sm rounded-lg px-3 py-2 bg-amber-50 text-amber-800">Alguém voltou a uma rodada anterior, então a rodagem automática está pausada. Para retomar, rode o motor e publique.</p>}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <section className={`${CARTAO} lg:col-span-2 space-y-5`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold text-gray-900">{resumo ? `Conferência de ${mes}` : `Health Score de ${mes}`}</h2>
               <p className="text-sm text-gray-500 mt-0.5">
-                {resumo && rascunho ? `Calculada em ${quando(rascunho.calculada_em)}, com os dados de ${mesDe(resumo.base.meses[0], "short")} a ${mesDe(resumo.base.meses[2], "short")}.` : "Calcular leva cerca de 20 segundos e não muda nenhuma nota."}
+                {resumo && rascunho ? `Calculada em ${quando(rascunho.calculada_em)}, com os dados de ${mesDe(resumo.base.meses[0], "short")} a ${mesDe(resumo.base.meses[2], "short")}.` : "Rodar leva cerca de 20 segundos. Nenhuma nota muda até você publicar."}
               </p>
             </div>
             <button onClick={() => executar("calcular")} disabled={!!ocupado} className={resumo ? BOTAO_SECUNDARIO : BOTAO}>
-              {ocupado === "calcular" ? "Calculando..." : resumo ? "Calcular de novo" : `Calcular ${mes}`}
+              {ocupado === "calcular" ? "Rodando..." : resumo ? "Rodar de novo" : "Rodar agora"}
             </button>
           </div>
 
           {resumo && rascunho && (
             <>
-              {vencido && <p className="text-sm rounded-lg px-3 py-2 bg-amber-50 text-amber-800">Esta conferência é de {mes}. Calcule de novo para ter as notas de {mesDe(estado.referencia)}.</p>}
+              {vencido && <p className="text-sm rounded-lg px-3 py-2 bg-amber-50 text-amber-800">Esta conferência é de {mes}. Rode de novo para ter as notas de {mesDe(estado.referencia)}.</p>}
               {graves.map(a => <p key={a.id} className="text-sm rounded-lg px-3 py-2 bg-red-50 text-red-700">{a.rotulo}: {a.itens.map(i => i.detalhe).join("; ")}.</p>)}
               <CompararBandas antes={resumo.bandasAntes} depois={resumo.bandasDepois} />
               <div className="divide-y divide-slate-200/70 border-y border-slate-200/70">

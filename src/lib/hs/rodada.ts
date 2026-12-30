@@ -12,23 +12,31 @@ const LOTE = 500;
 const MINIMO_DE_REDES = 0.8;
 const CAMPOS = "id, referencia, origem, regras, centrais, redes, nota_media, calculada_em, publicada_em";
 
+/** Se mais redes que isto mudam de banda de uma vez, a rodagem automática espera a conferência de alguém. */
+const MAXIMO_DE_MUDANCAS = 0.25;
+
 /** Sempre o mês corrente: cadastro e situação das centrais são os de hoje, então mês passado não dá para refazer. */
 export function referenciaDeHoje(agora = new Date()): string {
   return `${agora.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 7)}-01`;
 }
 
 export async function estadoDasRodadas() {
-  const [rascunho, publicadas, atual] = await Promise.all([
+  const [rascunho, publicadas, atual, automatica] = await Promise.all([
     supabaseAdmin.from("hs_rodadas").select(`${CAMPOS}, resumo`).is("publicada_em", null).order("id", { ascending: false }).limit(1).maybeSingle(),
     supabaseAdmin.from("hs_rodadas").select(CAMPOS).not("publicada_em", "is", null).order("publicada_em", { ascending: false }).limit(24),
     supabaseAdmin.from("hs_scores").select("importado_em").order("importado_em", { ascending: false }).limit(1).maybeSingle(),
+    supabaseAdmin.from("hs_rodagem_auto").select("rodou_em, publicou, mensagem").eq("id", 1).maybeSingle(),
   ]);
-  const erro = rascunho.error ?? publicadas.error ?? atual.error;
+  const erro = rascunho.error ?? publicadas.error ?? atual.error ?? automatica.error;
   if (erro) throw new Error(`Falha ao ler as rodadas: ${erro.message}`);
-  return { referencia: referenciaDeHoje(), rascunho: rascunho.data, publicadas: publicadas.data ?? [], noArDesde: atual.data?.importado_em ?? null };
+  const lista = publicadas.data ?? [], noArDesde: string | null = atual.data?.importado_em ?? null;
+  // Alguém voltou a uma rodada mais antiga: a automática não pode desfazer isso na manhã seguinte
+  const noAr = lista.find(p => p.publicada_em === noArDesde);
+  const pausada = Boolean(noAr && lista.some(p => p.origem === "motor" && p.calculada_em > noAr.calculada_em));
+  return { referencia: referenciaDeHoje(), rascunho: rascunho.data, publicadas: lista, noArDesde, automatica: automatica.data, pausada };
 }
 
-export async function calcularRodada(usuario: string) {
+export async function calcularRodada(usuario: string | null) {
   const referencia = referenciaDeHoje();
   const [regras, dados, atuais, leitura] = await Promise.all([
     lerRegras(referencia), lerDados(referencia),
@@ -61,12 +69,34 @@ export async function calcularRodada(usuario: string) {
   }
   // Só existe um rascunho por vez
   if (antigas.length) await supabaseAdmin.from("hs_rodadas").delete().in("id", antigas.map(a => a.id)).is("publicada_em", null);
+  return { id: Number(nova.id), redes: notas.redes.length, resumo };
 }
 
-export async function publicarRodada(id: number, usuario: string) {
+export async function publicarRodada(id: number, usuario: string | null) {
   const { data, error } = await supabaseAdmin.from("hs_rodadas").select("resumo, publicada_em").eq("id", id).maybeSingle();
   if (error) throw new Error(`Falha ao ler a rodada: ${error.message}`);
-  if (!data || (!data.publicada_em && !data.resumo)) throw new Error("Esta rodada não existe mais. Calcule de novo.");
+  if (!data || (!data.publicada_em && !data.resumo)) throw new Error("Esta rodada não existe mais. Rode de novo.");
   const { error: erro } = await supabaseAdmin.rpc("hs_publicar", { p_rodada: id, p_usuario: usuario });
   if (erro) throw new Error(erro.message);
+}
+
+/** Todo dia às 7h: calcula e publica. Quando algo parece errado, não publica: as notas de ontem continuam e a rodada fica para conferência. */
+export async function rodarAutomatico() {
+  const registrar = async (publicou: boolean, mensagem: string | null) => {
+    const { error } = await supabaseAdmin.from("hs_rodagem_auto").upsert({ id: 1, rodou_em: new Date().toISOString(), publicou, mensagem });
+    if (error) console.error(`[sync-health-score] não registrou: ${error.message}`);
+    return { publicou, mensagem };
+  };
+  try {
+    if ((await estadoDasRodadas()).pausada) return await registrar(false, "Pausada: alguém voltou a uma rodada anterior. Publique uma rodada nova para retomar.");
+    const { id, redes, resumo } = await calcularRodada(null);
+    const graves = resumo.avisos.filter(a => a.grave).map(a => a.rotulo);
+    if (graves.length) return await registrar(false, `Esperando conferência. ${graves.join(". ")}.`);
+    if (resumo.mudancas.length > resumo.comparadas * MAXIMO_DE_MUDANCAS) return await registrar(false, `Esperando conferência: ${resumo.mudancas.length} de ${resumo.comparadas} redes mudariam de banda de uma vez.`);
+    await publicarRodada(id, null);
+    return await registrar(true, `${redes} redes, ${resumo.mudancas.length} mudaram de banda.`);
+  } catch (err) {
+    await registrar(false, err instanceof Error ? err.message.slice(0, 300) : "Erro inesperado");
+    throw err;
+  }
 }
