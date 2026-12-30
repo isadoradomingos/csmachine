@@ -217,11 +217,10 @@ export default function PainelAdmin() {
         <div className="space-y-6">
           <TituloPagina
             titulo="Painel de Gestão"
-            descricao="Pessoas, permissões e importação de dados do CRM."
+            descricao="Pessoas, permissões e dados do CRM."
             acoes={<>
               <button onClick={() => router.push("/admin/base")} className={BOTAO_SECUNDARIO}>Base de clientes</button>
               <button onClick={() => router.push("/admin/importar")} className={BOTAO_SECUNDARIO}>Atualizar carteira de clientes</button>
-              <button onClick={() => router.push("/health-score?aba=motor")} className={BOTAO_SECUNDARIO}>Atualizar health score</button>
               <button onClick={() => router.push("/admin/zendesk")} className={BOTAO_SECUNDARIO}>Zendesk</button>
             </>}
           />
