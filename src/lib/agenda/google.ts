@@ -3,7 +3,9 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 
 export const ESCOPO_AGENDA = "https://www.googleapis.com/auth/calendar.events.readonly";
 // Leitura da planilha "Resumos CS (CRM)", que a tarefa do Claude preenche (Ferramentas do CS → Resumos de reuniões).
+// Leitura aceita os dois escopos; escrever (fila do Produto) exige o escopo completo.
 export const ESCOPO_PLANILHAS = "https://www.googleapis.com/auth/spreadsheets.readonly";
+export const ESCOPO_PLANILHAS_ESCRITA = "https://www.googleapis.com/auth/spreadsheets";
 
 export class SemPermissaoPlanilha extends Error {} // a autorização do Google não inclui ler planilhas: reconectar resolve
 export class SemAcessoPlanilha extends Error {} // a conta não tem acesso à planilha: precisa compartilhar
@@ -66,7 +68,7 @@ export function urlAutorizacao(retorno: string, estado: string, email: string): 
     client_id: credenciais().id,
     redirect_uri: retorno,
     response_type: "code",
-    scope: `openid email ${ESCOPO_AGENDA} ${ESCOPO_PLANILHAS}`,
+    scope: `openid email ${ESCOPO_AGENDA} ${ESCOPO_PLANILHAS_ESCRITA}`,
     access_type: "offline",
     prompt: "consent",
     hd: "gaudium.com.br",
@@ -161,7 +163,8 @@ export async function lerEventos(tokenCifrado: string, de: string, ate: string):
 export async function lerPlanilha(tokenCifrado: string, planilhaId: string, intervalo: string): Promise<string[][]> {
   if (!/^[\w-]{20,}$/.test(planilhaId)) throw new Error("ID da planilha inválido");
   const { access_token, scope } = await pedirToken({ grant_type: "refresh_token", refresh_token: decifrar(tokenCifrado) });
-  if (scope && !scope.split(" ").includes(ESCOPO_PLANILHAS)) throw new SemPermissaoPlanilha();
+  const escopos = (scope ?? "").split(" ");
+  if (scope && !escopos.includes(ESCOPO_PLANILHAS) && !escopos.includes(ESCOPO_PLANILHAS_ESCRITA)) throw new SemPermissaoPlanilha();
   const r = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${planilhaId}/values/${encodeURIComponent(intervalo)}?valueRenderOption=UNFORMATTED_VALUE`,
     { headers: { Authorization: `Bearer ${access_token}` }, cache: "no-store", signal: AbortSignal.timeout(15_000) },
@@ -171,4 +174,25 @@ export async function lerPlanilha(tokenCifrado: string, planilhaId: string, inte
   if (!r.ok) throw new Error(`Google Planilhas respondeu ${r.status}`);
   const corpo = (await r.json()) as { values?: unknown[][] };
   return (corpo.values ?? []).map(l => l.map(c => (c == null ? "" : String(c))));
+}
+
+/** Acrescenta uma linha no fim de uma aba (usado só pela fila do Produto). Texto vai como texto (RAW). */
+export async function acrescentarLinha(tokenCifrado: string, planilhaId: string, aba: string, valores: string[]): Promise<void> {
+  if (!/^[\w-]{20,}$/.test(planilhaId)) throw new Error("ID da planilha inválido");
+  if (!/^[A-Za-z]+$/.test(aba)) throw new Error("Aba inválida");
+  const { access_token, scope } = await pedirToken({ grant_type: "refresh_token", refresh_token: decifrar(tokenCifrado) });
+  if (scope && !scope.split(" ").includes(ESCOPO_PLANILHAS_ESCRITA)) throw new SemPermissaoPlanilha();
+  const r = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${planilhaId}/values/${encodeURIComponent(`${aba}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${access_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ values: [valores] }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (r.status === 401) throw new ReconectarAgenda();
+  if (r.status === 403 || r.status === 404) throw new SemAcessoPlanilha(`planilha respondeu ${r.status}`);
+  if (!r.ok) throw new Error(`Google Planilhas respondeu ${r.status}`);
 }
