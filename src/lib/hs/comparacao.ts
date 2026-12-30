@@ -45,6 +45,8 @@ export async function compararComPlanilha(referencia: string, modo: ModoHS) {
     regras: regras.versao, segundos: Math.round((Date.now() - inicio) / 1000), naoAvaliadas,
     centrais: comparar(r.centrais, daPlanilha("central", "codigo"), n => `${n.codigo}|${n.operacao}`, CRITERIOS_CENTRAL),
     redes: comparar(r.redes, daPlanilha("rede", "codigo_matriz"), n => `${n.codigoMatriz}|${n.operacao}`, CRITERIOS_REDE),
+    // A rede é de uma operação só: filial de operação diferente da principal é erro de cadastro
+    operacaoDiferente: r.redes.filter(n => !n.codigoMatriz).flatMap(n => r.centrais.filter(c => c.rede === n.rede && c.operacao === n.operacao).map(c => c.codigo)),
     travaColapso: r.redes.filter(n => n.travaColapso).length,
   };
 }

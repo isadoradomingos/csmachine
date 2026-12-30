@@ -9,11 +9,13 @@ export type DadosHS = {
   /** Por código da central. */
   tickets: Map<string, number>; clusters: Map<string, string>;
   /** Por código e operação ("123|Corridas"), da nota mais recente para a mais antiga. */
-  notas: Map<string, number[]>;
+  notas: Map<string, { nota: number; em: string }[]>;
 };
 /**
  * "planilha" repete as contas de hoje, para conferir: em Entregas as paradas entram só nas finalizadas, e a central
- * suspensa aparece sem corridas e sem suspensões. "corrigido" usa as perdidas do Lakehouse e o que a suspensa rodou.
+ * suspensa aparece sem corridas e sem suspensões, e o NPS só vale dentro da janela.
+ * "corrigido" são as regras confirmadas em 30/12/2026: perdidas do Lakehouse, corridas e suspensões reais das
+ * suspensas e as últimas notas de NPS de qualquer data.
  */
 export type ModoHS = "planilha" | "corrigido";
 
@@ -33,7 +35,7 @@ export function janela(referencia: string): string[] {
 }
 
 export function montarEntrada(d: DadosHS, referencia: string, modo: ModoHS) {
-  const meses = janela(referencia);
+  const meses = janela(referencia), inicio = new Date(`${meses[0]}-01T03:00:00Z`).toISOString();
   const porId = new Map(d.bandeiras.map(b => [texto(b.id), b]));
   const matrizDe = (b: Linha): Linha => {
     let atual = b;
@@ -85,7 +87,7 @@ export function montarEntrada(d: DadosHS, referencia: string, modo: ModoHS) {
         ...Object.fromEntries(Object.entries(PAGAMENTOS).map(([tipo, nome]) => [nome, pagamentos.has(tipo)])),
         desafios: comDesafio.has(chave), reabrir_cancelamento: sim(b.reabrir_cancelamento_taxista), redistribuir_pendente: sim(f?.redistribuir),
       },
-      tickets: d.tickets.get(codigo) ?? 0, notas: d.notas.get(`${codigo}|${operacao}`) ?? [],
+      tickets: d.tickets.get(codigo) ?? 0, notas: (d.notas.get(`${codigo}|${operacao}`) ?? []).filter(n => modo === "corrigido" || n.em >= inicio).map(n => n.nota),
     });
   }
 

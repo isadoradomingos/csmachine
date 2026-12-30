@@ -57,14 +57,14 @@ export async function lerDados(referencia: string): Promise<DadosHS> {
   const [lake, tickets, respostas, clientes] = await Promise.all([
     lerLakehouse(referencia),
     lerTudo<{ codigo: string; tickets: number }>("os tickets", (a, b) => supabaseAdmin.rpc("zendesk_tickets_por_central", { desde: de, ate, grupo: GRUPO_SUPORTE }).not("codigo", "is", null).order("codigo").range(a, b)),
-    lerTudo<{ codigo: string; pesquisa: string; nota: number }>("o NPS", (a, b) => supabaseAdmin.from("pesquisa_respostas").select("codigo, pesquisa, nota")
-      .in("pesquisa", Object.keys(PESQUISAS)).not("nota", "is", null).not("codigo", "is", null).gte("respondida_em", de).lt("respondida_em", ate).order("respondida_em", { ascending: false }).order("id").range(a, b)),
+    lerTudo<{ codigo: string; pesquisa: string; nota: number; respondida_em: string }>("o NPS", (a, b) => supabaseAdmin.from("pesquisa_respostas").select("codigo, pesquisa, nota, respondida_em")
+      .in("pesquisa", Object.keys(PESQUISAS)).not("nota", "is", null).not("codigo", "is", null).lt("respondida_em", ate).order("respondida_em", { ascending: false }).order("id").range(a, b)),
     lerTudo<{ bandeira: string | null; cluster: string | null }>("os clientes", (a, b) => supabaseAdmin.from("clients").select("bandeira, cluster").order("id").range(a, b)),
   ]);
-  const notas = new Map<string, number[]>();
+  const notas = new Map<string, { nota: number; em: string }[]>();
   for (const r of respostas) {
     const k = `${codigoDe(r.codigo)}|${PESQUISAS[r.pesquisa]}`;
-    notas.set(k, [...(notas.get(k) ?? []), Number(r.nota)]);
+    notas.set(k, [...(notas.get(k) ?? []), { nota: Number(r.nota), em: new Date(r.respondida_em).toISOString() }]);
   }
   return {
     ...lake, notas,
