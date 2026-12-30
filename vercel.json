@@ -7,6 +7,7 @@
     { "path": "/api/sync-migrados", "schedule": "0 11 * * *" },
     { "path": "/api/sync-base", "schedule": "30 11 * * *" },
     { "path": "/api/sync-pesquisas", "schedule": "15 11 * * *" },
+    { "path": "/api/sync-tickets", "schedule": "45 10 * * *" },
     { "path": "/api/sync-kpis", "schedule": "30 12 * * *" }
   ]
 }

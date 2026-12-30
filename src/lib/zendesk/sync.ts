@@ -1,0 +1,66 @@
+// Traz os tickets do Zendesk para o Health Score. Só leitura, e só número, organização, situação e datas:
+// assunto, conversa e dados de quem abriu nunca são guardados (db/zendesk_tickets.sql).
+
+import "server-only";
+import { supabaseAdmin } from "@/lib/adminApi";
+import { lerZendesk } from "@/lib/zendesk/client";
+import { varrer, type Leitura, type PaginaZendesk, type TicketZendesk } from "@/lib/zendesk/varredura";
+
+const INICIO = "2026-09-01T03:00:00Z"; // três meses completos antes de dezembro
+const PRAZO_MS = 130_000;
+const ORG_VALE_MS = 7 * 86_400_000;
+
+type Organizacao = { id: number; external_id: string | null; organization_fields?: Record<string, unknown> | null };
+const falha = (oQue: string, e: { message: string } | null) => { if (e) throw new Error(`Falha ao ${oQue}: ${e.message}`); };
+
+/** Código da central: o campo próprio da organização; sem ele, o ID externo. */
+function codigoDa(o: Organizacao): string | null {
+  for (const v of [o.organization_fields?.org_codigo_central, o.external_id]) {
+    const c = String(v ?? "").trim().replace(/^0+(?=\d)/, "");
+    if (/^\d{1,8}$/.test(c)) return c;
+  }
+  return null;
+}
+
+/** Lê as organizações que ainda não conhece ou que leu há mais de 7 dias. */
+async function atualizarOrganizacoes(ids: number[]) {
+  if (!ids.length) return;
+  const { data, error } = await supabaseAdmin.from("zendesk_organizacoes").select("id").in("id", ids).gte("lida_em", new Date(Date.now() - ORG_VALE_MS).toISOString());
+  falha("ler as organizações", error);
+  const conhecidas = new Set((data ?? []).map(o => Number(o.id))), faltam = ids.filter(i => !conhecidas.has(i));
+  if (!faltam.length) return;
+  const { organizations } = await lerZendesk<{ organizations: Organizacao[] }>(`/api/v2/organizations/show_many.json?ids=${faltam.join(",")}`);
+  const lida_em = new Date().toISOString();
+  falha("gravar as organizações", (await supabaseAdmin.from("zendesk_organizacoes").upsert(organizations.map(o => ({ id: o.id, codigo: codigoDa(o), lida_em })))).error);
+}
+
+async function gravar(tickets: TicketZendesk[]) {
+  await atualizarOrganizacoes([...new Set(tickets.map(t => t.organization_id).filter((i): i is number => i != null))]);
+  falha("gravar os tickets", (await supabaseAdmin.from("zendesk_tickets").upsert(tickets.map(t => ({
+    id: t.id, organizacao_id: t.organization_id, status: t.status, criado_em: t.created_at, atualizado_em: t.updated_at,
+  })))).error);
+}
+
+export async function sincronizarTickets() {
+  const { data, error } = await supabaseAdmin.from("zendesk_leitura").select("lido_ate, cursor, parar_em, comecou_em, terminou_em").maybeSingle();
+  falha("ler a situação da leitura", error);
+  const leitura: Leitura = data ?? { lido_ate: null, cursor: null, parar_em: null, comecou_em: null, terminou_em: null };
+  const r = await varrer(leitura, INICIO, Date.now() + PRAZO_MS, {
+    agora: Date.now,
+    ler: cursor => lerZendesk<PaginaZendesk>(`/api/v2/tickets.json?sort=-updated_at&page[size]=100${cursor ? `&page[after]=${encodeURIComponent(cursor)}` : ""}`),
+    gravar,
+    salvar: async l => falha("salvar a situação da leitura", (await supabaseAdmin.from("zendesk_leitura").upsert({ id: 1, ...l })).error),
+  });
+  return { ...r, ...(await situacaoTickets()) };
+}
+
+/** Totais para conferir a leitura: nenhum ticket aparece. */
+export async function situacaoTickets() {
+  const tabela = (t: string) => supabaseAdmin.from(t).select("id", { count: "exact", head: true });
+  const [tickets, orgs, semCodigo, leitura] = await Promise.all([
+    tabela("zendesk_tickets"), tabela("zendesk_organizacoes"), tabela("zendesk_organizacoes").is("codigo", null),
+    supabaseAdmin.from("zendesk_leitura").select("lido_ate, terminou_em").maybeSingle(),
+  ]);
+  for (const x of [tickets, orgs, semCodigo, leitura]) falha("contar os tickets", x.error);
+  return { tickets: tickets.count ?? 0, organizacoes: orgs.count ?? 0, organizacoesSemCodigo: semCodigo.count ?? 0, atualizadoEm: leitura.data?.terminou_em ?? null };
+}
