@@ -7,9 +7,9 @@ import Pagina, { TituloPagina } from "@/components/Pagina";
 import { fetchAdmin } from "@/lib/fetchAdmin";
 import { limparBase } from "@/lib/base";
 import { supabase } from "@/lib/supabase";
-import type { Campo, CentralNova, Mudanca } from "@/lib/fabric/baseRegras";
+import type { Campo, CentralNova, Fora, Mudanca } from "@/lib/fabric/baseRegras";
 
-type Previa = { novas: CentralNova[]; mudancas: Mudanca[]; semCadastro: number; contatosDiferentes: number; assinatura: string };
+type Previa = { novas: CentralNova[]; mudancas: Mudanca[]; semCadastro: number; contatosDiferentes: number; fora: Fora[]; assinatura: string };
 type Execucao = { iniciado_em: string; ok: boolean | null; automatica: boolean; novas: number | null; alteradas: number | null; erro: string | null };
 type Linha = { chave: string; codigo: string; marca: string; de: string | null; para: string };
 
@@ -97,6 +97,17 @@ export default function BaseDeClientes() {
       {msg && <p role="status" className={`text-sm rounded-lg px-3 py-2 ${msg.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{msg.texto}</p>}
 
       {previa && !grupos.length && <p className="text-sm text-gray-500">A base já está igual ao Lakehouse. Não há nada para mudar.</p>}
+
+      {previa && previa.fora.length > 0 && (
+        <details className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6">
+          <summary className="cursor-pointer text-sm font-medium text-gray-900">{n(previa.fora.length)} centrais do Lakehouse não entram no CRM</summary>
+          <ul className="mt-3 max-h-72 overflow-auto divide-y divide-slate-200/70 text-sm">
+            {previa.fora.map(f => (
+              <li key={f.codigo} className="py-2 flex flex-wrap justify-between gap-x-4"><span className="text-gray-900">{f.marca} <span className="text-gray-500">({f.codigo})</span></span><span className="text-gray-500">{f.motivo}</span></li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {previa && aberto && (
         <section className="bg-cartao rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">

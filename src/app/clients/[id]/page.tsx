@@ -233,14 +233,15 @@ function ContactNote({ note }: { note: string }) {
 
 export default function ClientPage() {
   const router = useRouter();
-  const { podeRegistrar, podeEditar, userId } = usePermissao();
+  const [client, setClient] = useState<Client | null>(null);
+  const permissao = usePermissao();
+  const userId = permissao.userId, podeRegistrar = permissao.podeRegistrar(client), podeEditar = permissao.podeEditar(client);
   // Quem só registra pode mexer apenas nos contatos que ele mesmo registrou.
   const podeMexerNoContato = (c: Contact) => podeEditar || (podeRegistrar && !!userId && c.user_id === userId);
   const { id } = useParams();
   const searchParams = useSearchParams();
   const contatoAlvo = searchParams.get("contato");
   const [destacado, setDestacado] = useState<string | null>(null);
-  const [client, setClient] = useState<Client | null>(null);
   const [csm, setCsm] = useState<{ full_name: string } | null>(null);
   const [csmsList, setCsmsList] = useState<{ id: string; full_name: string }[]>([]);
   const [editandoInfo, setEditandoInfo] = useState(false);

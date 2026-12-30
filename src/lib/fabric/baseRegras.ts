@@ -12,7 +12,9 @@ export type Campo = Exclude<keyof ClienteCrm, "id" | "bandeira">;
 export type Mudanca = { id: string; codigo: string; marca: string; campo: Campo; de: string | null; para: string };
 export type CentralNova = { bandeira: string } & Partial<Record<Campo, string>>;
 export type Lakehouse = { bandeiras: Linha[]; cidades: Linha[]; curva: Linha[] };
-export type Plano = { novas: CentralNova[]; mudancas: Mudanca[]; semCadastro: number; contatosDiferentes: number };
+export type Plano = { novas: CentralNova[]; mudancas: Mudanca[]; semCadastro: number; contatosDiferentes: number; fora: Fora[] };
+/** Central que existe no Lakehouse e não entra no CRM, com o motivo. */
+export type Fora = { codigo: string; marca: string; motivo: string };
 
 const SITUACOES = ["Ativa", "Suspensa", "Desativada"];
 
@@ -114,7 +116,12 @@ export function calcularBase(clientes: ClienteCrm[], lake: Lakehouse): Plano {
       bandeira, status: "ativo", situacao: "Ativa", ...Object.fromEntries(Object.entries(cadastro(b)).filter(([, v]) => v)),
     }));
 
-  return { novas, mudancas, semCadastro, contatosDiferentes };
+  const entram = new Set(novas.map(n => n.bandeira));
+  const fora = [...porCodigo].filter(([cod]) => !crmPorCodigo.has(cod) && !entram.has(cod)).map(([codigo, b]): Fora => ({
+    codigo, marca: texto(b.nome) || "Sem nome", motivo: [texto(b.status_bandeira) || "Sem situação", sim(b.bandeira_interna) && "marcada como interna"].filter(Boolean).join(", "),
+  }));
+
+  return { novas, mudancas, semCadastro, contatosDiferentes, fora };
 }
 
 /** Limites da atualização automática. Passou deles, não grava e espera um admin olhar. */
