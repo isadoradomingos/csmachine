@@ -15,6 +15,9 @@ const CAMPOS = "id, referencia, origem, regras, centrais, redes, nota_media, cal
 /** Se mais redes que isto mudam de banda de uma vez, a rodagem automática espera a conferência de alguém. */
 const MAXIMO_DE_MUDANCAS = 0.25;
 
+/** As contas da planilha, para ninguém mudar de banda só por causa da regra (decisão de 30/12/2026). */
+const MODO = "planilha";
+
 /** Sempre o mês corrente: cadastro e situação das centrais são os de hoje, então mês passado não dá para refazer. */
 export function referenciaDeHoje(agora = new Date()): string {
   return `${agora.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 7)}-01`;
@@ -33,7 +36,9 @@ export async function estadoDasRodadas() {
   // Alguém voltou a uma rodada mais antiga: a automática não pode desfazer isso na manhã seguinte
   const noAr = lista.find(p => p.publicada_em === noArDesde);
   const pausada = Boolean(noAr && lista.some(p => p.origem === "motor" && p.calculada_em > noAr.calculada_em));
-  return { referencia: referenciaDeHoje(), rascunho: rascunho.data, publicadas: lista, noArDesde, automatica: automatica.data, pausada };
+  // Notas importadas da planilha neste mês valem até o mês virar: a rodagem automática não troca
+  const referencia = referenciaDeHoje(), daPlanilha = Boolean(noArDesde && noAr?.origem !== "motor" && referenciaDeHoje(new Date(noArDesde)) === referencia);
+  return { referencia, rascunho: rascunho.data, publicadas: lista, noArDesde, automatica: automatica.data, pausada, daPlanilha };
 }
 
 export async function calcularRodada(usuario: string | null) {
@@ -43,7 +48,7 @@ export async function calcularRodada(usuario: string | null) {
     lerTudo<NotaAtual>("as notas atuais", (a, b) => supabaseAdmin.from("hs_scores").select("codigo_matriz, nome, operacao, banda, score, painel, nps, suporte, saude_filiais").eq("tipo", "rede").order("id").range(a, b)),
     supabaseAdmin.from("zendesk_leitura").select("lido_ate").eq("id", 1).maybeSingle(),
   ]);
-  const entrada = montarEntrada(dados, referencia, "corrigido");
+  const entrada = montarEntrada(dados, referencia, MODO);
   const notas = calcularHealthScore(entrada.centrais, regras, { referencia, filiaisDesativadas: entrada.filiaisDesativadas, travaDeColapso: true });
   if (!notas.redes.length || notas.redes.length < atuais.length * MINIMO_DE_REDES) throw new Error(`O Lakehouse trouxe só ${notas.redes.length} redes, contra ${atuais.length} com nota hoje. Tente de novo mais tarde.`);
 
@@ -88,7 +93,9 @@ export async function rodarAutomatico() {
     return { publicou, mensagem };
   };
   try {
-    if ((await estadoDasRodadas()).pausada) return await registrar(false, "Pausada: alguém voltou a uma rodada anterior. Publique uma rodada nova para retomar.");
+    const estado = await estadoDasRodadas();
+    if (estado.daPlanilha) return await registrar(false, "As notas deste mês são as da planilha e continuam valendo. O motor assume na virada do mês.");
+    if (estado.pausada) return await registrar(false, "Pausada: alguém voltou a uma rodada anterior. Publique uma rodada nova para retomar.");
     const { id, redes, resumo } = await calcularRodada(null);
     const graves = resumo.avisos.filter(a => a.grave).map(a => a.rotulo);
     if (graves.length) return await registrar(false, `Esperando conferência. ${graves.join(". ")}.`);

@@ -14,9 +14,9 @@ export type DadosHS = {
 /** Central que entrou dentro da janela e ainda não rodou. */
 export type SemNota = Pick<EntradaCentral, "codigo" | "nome" | "rede" | "operacao" | "plano" | "matriz" | "ativa">;
 /**
- * "planilha" repete as contas de hoje, para conferir: em Entregas as paradas entram só nas finalizadas, e a central
+ * "planilha" repete as contas da planilha e é o que vale nas rodadas: em Entregas as paradas entram só nas finalizadas, e a central
  * suspensa aparece sem corridas e sem suspensões.
- * "corrigido" são as regras confirmadas em 30/12/2026: perdidas do Lakehouse, e corridas e suspensões
+ * "corrigido" serve só para comparar: perdidas do Lakehouse, e corridas e suspensões
  * reais das suspensas. Nos dois, o NPS são as últimas notas respondidas dentro da janela.
  */
 export type ModoHS = "planilha" | "corrigido";
