@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef, Suspense } from "react";
 import { supabase, usuarioAtual } from "@/lib/supabase";
 import { buscarTudo, carregarScores, scorePorCodigo } from "@/lib/base";
 import type { Profile, Client } from "@/lib/types";
-import { operacaoLabel } from "@/lib/labels";
+import { operacaoLabel, OPERACOES } from "@/lib/labels";
 import { useRouter, useSearchParams } from "next/navigation";
 import DistribuicaoCarteira from "@/components/DistribuicaoCarteira";
 import EvolucaoHealthScore from "@/components/EvolucaoHealthScore";
@@ -260,8 +260,8 @@ function DashboardInner() {
   };
 
   const operacaoColor: Record<string, string> = {
-    Corridas: "bg-blue-100 text-blue-700",
-    Entregas: "bg-orange-100 text-orange-700",
+    Driver: "bg-blue-100 text-blue-700",
+    Entrega: "bg-orange-100 text-orange-700",
     Mototáxi: "bg-purple-100 text-purple-700",
     Táxi: "bg-emerald-100 text-emerald-700",
   };
@@ -418,10 +418,7 @@ function DashboardInner() {
                     <label className="block text-xs font-medium text-gray-500 mb-1">Serviço</label>
                     <select value={rascunho.operacao} onChange={e => setRascunho({ ...rascunho, operacao: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                       <option value="">Todas</option>
-                      <option value="Corridas">Mobilidade</option>
-                      <option value="Entregas">Entregas</option>
-                      <option value="Mototáxi">Mototáxi</option>
-                      <option value="Táxi">Táxi</option>
+                      {OPERACOES.map(o => <option key={o} value={o}>{operacaoLabel(o)}</option>)}
                     </select>
                   </div>
                   <div>

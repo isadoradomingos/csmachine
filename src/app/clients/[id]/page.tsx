@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { supabase, usuarioAtual } from "@/lib/supabase";
 import { limparBase } from "@/lib/base";
 import type { Client } from "@/lib/types";
-import { operacaoLabel } from "@/lib/labels";
+import { operacaoLabel, OPERACOES } from "@/lib/labels";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 import Pagina, { TituloPagina, Abas, BOTAO, BOTAO_SECUNDARIO } from "@/components/Pagina";
@@ -784,7 +784,7 @@ export default function ClientPage() {
                 <label className="block text-xs text-gray-400 mb-1">Serviço</label>
                 <select value={infoForm.operacao} onChange={e => setInfoForm({ ...infoForm, operacao: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="">—</option>
-                  {["Corridas", "Entregas", "Mototáxi", "Táxi"].map(o => <option key={o} value={o}>{operacaoLabel(o)}</option>)}
+                  {OPERACOES.map(o => <option key={o} value={o}>{operacaoLabel(o)}</option>)}
                 </select>
               </div>
               <div>
