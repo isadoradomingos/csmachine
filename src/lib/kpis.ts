@@ -14,8 +14,8 @@ export type Indicador = {
   /** Para que lado é bom ir. Sem isso, a variação aparece sem cor. */
   melhor?: "maior" | "menor";
   ajuda?: string;
-  /** Calculado pelo sistema todo mês (src/lib/kpis/sync.ts). */
-  automatico?: true;
+  /** Calculado pelo sistema todo mês (src/lib/kpis/sync.ts). Com um serviço, só nele. */
+  automatico?: true | ServicoKpi;
   /** Divide um indicador pelo outro. Em percentual, vezes 100. */
   conta?: { de: string; por: string };
 };
@@ -47,9 +47,9 @@ export const GRUPOS: { nome: string; soAdmin?: true; indicadores: Indicador[] }[
     indicadores: [
       { id: "churn_rate", nome: "Churn rate", formato: "percentual", melhor: "menor", ajuda: "Principais que saíram no mês sobre o total de principais." },
       { id: "revenue_churn", nome: "Revenue churn", formato: "percentual", melhor: "menor" },
-      { id: "logo_churn", nome: "Logo churn", formato: "numero", melhor: "menor", ajuda: "Centrais principais que saíram no mês." },
-      { id: "churn_pedido", nome: "Churn a pedido", formato: "numero", melhor: "menor" },
-      { id: "churn_inadimplencia", nome: "Churn por inadimplência", formato: "numero", melhor: "menor" },
+      { id: "logo_churn", nome: "Logo churn", formato: "numero", melhor: "menor", automatico: true, ajuda: "Centrais principais que saíram no mês." },
+      { id: "churn_pedido", nome: "Churn a pedido", formato: "numero", melhor: "menor", automatico: true },
+      { id: "churn_inadimplencia", nome: "Churn por inadimplência", formato: "numero", melhor: "menor", automatico: true },
       { id: "early_churn", nome: "Early churn", formato: "numero", melhor: "menor", ajuda: "Centrais que saíram pouco tempo depois de entrar." },
       { id: "early_churn_pct", nome: "Early churn (%)", formato: "percentual", melhor: "menor", ajuda: "Sobre o logo churn.", conta: { de: "early_churn", por: "logo_churn" } },
       { id: "churn_ab", nome: "Churn de cluster A ou B", formato: "numero", melhor: "menor" },
@@ -86,15 +86,15 @@ export const GRUPOS: { nome: string; soAdmin?: true; indicadores: Indicador[] }[
   {
     nome: "Operação",
     indicadores: [
-      { id: "corridas_finalizadas", nome: "Solicitações finalizadas", formato: "numero", melhor: "maior" },
-      { id: "corridas_perdidas_pct", nome: "Solicitações perdidas (%)", formato: "percentual", melhor: "menor" },
+      { id: "corridas_finalizadas", nome: "Solicitações finalizadas", formato: "numero", melhor: "maior", automatico: "Mobilidade" },
+      { id: "corridas_perdidas_pct", nome: "Solicitações perdidas (%)", formato: "percentual", melhor: "menor", automatico: "Mobilidade" },
     ],
   },
 ];
 
 export const INDICADORES = new Map(GRUPOS.flatMap(g => g.indicadores.map(i => [i.id, i] as const)));
-/** Os que um admin preenche: sem conta e ainda sem cálculo automático. */
-export const paraPreencher = (g: (typeof GRUPOS)[number]) => g.indicadores.filter(i => !i.conta && !i.automatico);
+/** O que um admin preenche: sem conta e ainda sem cálculo automático. */
+export const ehManual = (i: Indicador, servico: ServicoKpi) => !i.conta && i.automatico !== true && i.automatico !== servico;
 export const ehRestrito = (id: string) => GRUPOS.some(g => g.soAdmin && g.indicadores.some(i => i.id === id));
 
 export type Ponto = { valor: number; origem: Origem };

@@ -5,6 +5,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/adminApi";
 import { PRAZO_CONTATO, acharDetratores, type ClienteDetrator, type ContatoDetrator, type RespostaDetrator } from "@/lib/detratores";
 import { ehRestrito, mesDe, type ServicoKpi } from "@/lib/kpis";
+import { calcularLakehouse } from "@/lib/kpis/lakehouse";
 
 const PESQUISAS: Record<ServicoKpi, string> = { Mobilidade: "NPS - Mobilidade", Entregas: "NPS - Entregas" };
 
@@ -19,6 +20,7 @@ async function lerTudo<T>(oQue: string, montar: (de: number, ate: number) => Pag
   }
 }
 
+type LinhaKpi = { mes: string; servico: ServicoKpi; indicador: string; valor: number };
 type Resposta = RespostaDetrator & { pesquisa: string };
 
 export async function calcularQualidade() {
@@ -29,7 +31,7 @@ export async function calcularQualidade() {
     lerTudo<ContatoDetrator>("os contatos", (de, ate) => supabaseAdmin.from("client_contacts").select("client_id, date, type")
       .neq("type", "tentativa").eq("conta_cs", true).order("id").range(de, ate)),
   ]);
-  const linhas: { mes: string; servico: ServicoKpi; indicador: string; valor: number }[] = [];
+  const linhas: LinhaKpi[] = [];
   for (const servico of Object.keys(PESQUISAS) as ServicoKpi[]) {
     const meses = new Map<string, Resposta[]>();
     for (const r of respostas) if (r.pesquisa === PESQUISAS[servico]) { const m = mesDe(r.respondida_em); meses.set(m, [...(meses.get(m) ?? []), r]); }
@@ -50,12 +52,19 @@ export async function calcularQualidade() {
   return linhas;
 }
 
-export async function sincronizarKpis() {
+async function gravar(linhas: LinhaKpi[]) {
   const agora = new Date().toISOString();
-  const linhas = (await calcularQualidade()).map(l => ({ ...l, origem: "automatico", restrito: ehRestrito(l.indicador), atualizado_em: agora }));
-  for (let i = 0; i < linhas.length; i += 500) {
-    const { error } = await supabaseAdmin.from("kpi_valores").upsert(linhas.slice(i, i + 500));
-    if (error) throw new Error(`Falha ao gravar os KPIs: ${error.message}`);
-  }
-  return { valores: linhas.length, meses: new Set(linhas.map(l => l.mes)).size };
+  const { error } = await supabaseAdmin.from("kpi_valores")
+    .upsert(linhas.map(l => ({ ...l, origem: "automatico", restrito: ehRestrito(l.indicador), atualizado_em: agora })));
+  if (error) throw new Error(`Falha ao gravar os KPIs: ${error.message}`);
+  return linhas.length;
+}
+
+/** As duas partes não dependem uma da outra: se o Lakehouse falhar, NPS e detratores são gravados do mesmo jeito. */
+export async function sincronizarKpis() {
+  const [qualidade, lakehouse] = await Promise.allSettled([calcularQualidade().then(gravar), calcularLakehouse(mesDe(new Date())).then(gravar)]);
+  const falhas = [["NPS e detratores", qualidade], ["Churn e corridas", lakehouse]].flatMap(([nome, r]) =>
+    typeof r === "object" && r.status === "rejected" ? [`${nome}: ${r.reason instanceof Error ? r.reason.message : "erro"}`] : []);
+  if (falhas.length) throw new Error(`Não atualizou tudo. ${falhas.join(" ")}`);
+  return { valores: [qualidade, lakehouse].reduce((s, r) => s + (r.status === "fulfilled" ? r.value : 0), 0) };
 }
