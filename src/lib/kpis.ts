@@ -90,31 +90,6 @@ export const GRUPOS: { nome: string; soAdmin?: true; indicadores: Indicador[] }[
       { id: "corridas_perdidas_pct", nome: "Solicitações perdidas (%)", formato: "percentual", melhor: "menor" },
     ],
   },
-  {
-    nome: "Adoption",
-    indicadores: [
-      { id: "aptos_iniciar", nome: "Aptos a iniciar a operação", formato: "numero" },
-      { id: "nao_iniciaram", nome: "Não iniciaram a operação", formato: "numero", melhor: "menor" },
-      { id: "nao_iniciaram_pct", nome: "Não iniciaram (%)", formato: "percentual", melhor: "menor", conta: { de: "nao_iniciaram", por: "aptos_iniciar" } },
-      { id: "dias_ate_iniciar", nome: "Tempo até iniciar a operação", formato: "dias", melhor: "menor" },
-      { id: "parados_60_dias", nome: "Ativados sem operação há mais de 60 dias", formato: "numero", melhor: "menor" },
-      { id: "adoption_clientes", nome: "Clientes em Adoption", formato: "numero" },
-      { id: "adoption_reunioes", nome: "Reuniões de Adoption", formato: "numero", melhor: "maior" },
-      { id: "adoption_iniciaram", nome: "Iniciaram a operação pelo Adoption", formato: "numero", melhor: "maior" },
-      { id: "adoption_iniciaram_60", nome: "Iniciaram em até 60 dias da venda", formato: "numero", melhor: "maior" },
-      { id: "adoption_dias", nome: "Tempo da venda até iniciar", formato: "dias", melhor: "menor", ajuda: "Só clientes que passaram pelo Adoption." },
-    ],
-  },
-  {
-    nome: "Scale",
-    indicadores: [
-      { id: "scale_clientes", nome: "Clientes em Scale", formato: "numero" },
-      { id: "scale_reunioes", nome: "Reuniões de Scale", formato: "numero", melhor: "maior" },
-      { id: "scale_marco", nome: "Atingiram o marco", formato: "numero", melhor: "maior" },
-      { id: "scale_migracao", nome: "Clientes de migração", formato: "numero" },
-      { id: "scale_contatos_migracao", nome: "Contatos de migração", formato: "numero", melhor: "maior" },
-    ],
-  },
 ];
 
 export const INDICADORES = new Map(GRUPOS.flatMap(g => g.indicadores.map(i => [i.id, i] as const)));
