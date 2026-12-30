@@ -11,6 +11,7 @@ import Pagina, { TituloPagina, Abas, BOTAO, BOTAO_SECUNDARIO } from "@/component
 import SeloSuspensa from "@/components/SeloSuspensa";
 import BugsCentral from "@/components/BugsCentral";
 import AtlasCentral from "@/components/AtlasCentral";
+import PesquisasCentral from "@/components/PesquisasCentral";
 import { IconeBug } from "@/components/SeloBug";
 import { useResumoBugs } from "@/lib/useResumoBugs";
 import { resumoDaCentral } from "@/lib/bugs";
@@ -262,8 +263,8 @@ export default function ClientPage() {
   const [saving, setSaving] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const resumoBugs = useResumoBugs();
-  const [activeTab, setActiveTab] = useState<"contatos" | "health" | "bugs" | "atlas" | "historico">(
-    searchParams.get("aba") === "bugs" ? "bugs" : "contatos"
+  const [activeTab, setActiveTab] = useState<"contatos" | "health" | "bugs" | "pesquisas" | "atlas" | "historico">(
+    searchParams.get("aba") === "bugs" ? "bugs" : searchParams.get("aba") === "pesquisas" ? "pesquisas" : "contatos"
   );
   const [healthScore, setHealthScore] = useState<{ score: number | null; banda: string; nps: number | null; suporte: number | null; saude_filiais: number | null; operacao: string; rede: string; n_centrais: number | null } | null>(null);
   const [centraisRede, setCentraisRede] = useState<CentralHS[]>([]);
@@ -920,6 +921,7 @@ export default function ClientPage() {
                     )}
                   </span>
                 ) },
+                { id: "pesquisas", rotulo: "Pesquisas" },
                 { id: "atlas", rotulo: "Atlas" },
                 { id: "historico", rotulo: "Histórico" },
               ]}
@@ -1119,6 +1121,8 @@ export default function ClientPage() {
             {/* Histórico de Registros */}
             {/* Bugs (Monday, só leitura) */}
             {activeTab === "bugs" && <BugsCentral bandeira={client.bandeira} />}
+
+            {activeTab === "pesquisas" && <PesquisasCentral bandeira={client.bandeira} />}
 
             {activeTab === "atlas" && <AtlasCentral bandeira={client.bandeira} />}
 

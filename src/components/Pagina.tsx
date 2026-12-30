@@ -84,14 +84,14 @@ export function Abas<T extends string>({ abas, ativa, aoMudar }: {
   aoMudar: (id: T) => void;
 }) {
   return (
-    <div className="flex gap-1 border-b border-slate-200 overflow-x-auto overflow-y-hidden">
+    <div className="flex gap-1 border-b border-slate-200 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
       {abas.map(a => (
         <button
           key={a.id}
           type="button"
           aria-current={ativa === a.id ? "true" : undefined}
           onClick={() => aoMudar(a.id)}
-          className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${ativa === a.id ? "border-marca text-blue-600" : "border-transparent text-gray-500 hover:text-gray-900"}`}
+          className={`px-3 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${ativa === a.id ? "border-marca text-blue-600" : "border-transparent text-gray-500 hover:text-gray-900"}`}
         >
           {a.rotulo}
         </button>

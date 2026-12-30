@@ -8,12 +8,12 @@ const POR_PAGINA = 500;
 export type RespostaPesquisa = {
   _id: string;
   _survey?: string | { _id?: string; name?: string; title?: string } | null;
-  answered_at?: string | null; finalized?: boolean; deleted?: boolean;
+  answered_at?: string | null; finalized_at?: string | null; created_at?: string | null; finalized?: boolean; deleted?: boolean;
   answers?: { type?: string; answer?: unknown; isMainMetric?: boolean; internal_name?: string }[];
   custom_fields?: Record<string, unknown> | null;
   customer?: { custom_fields?: Record<string, unknown> | null } | null;
 };
-type Pagina = { data?: RespostaPesquisa[]; total?: number; pages?: number };
+type Pagina = { data?: RespostaPesquisa[]; total?: number };
 
 const dataBr = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
@@ -52,7 +52,8 @@ export async function lerRespostas(inicio: Date, fim: Date): Promise<{ total: nu
     if (!Array.isArray(lida.data)) throw new Error(`Resposta inesperada da Amplifique.me (campos: ${Object.keys(lida).join(", ")}).`);
     lida.data.forEach(x => respostas.set(x._id, x));
     total = lida.total ?? respostas.size;
-    if (lida.data.length === 0 || page + 1 >= (lida.pages ?? 0)) break;
+    // O campo "pages" deles não conta a última página; por isso a parada é pelo tamanho da página.
+    if (lida.data.length < POR_PAGINA) break;
   }
   return { total, respostas: [...respostas.values()] };
 }
