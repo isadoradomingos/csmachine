@@ -226,6 +226,22 @@ export default function Resumos() {
     setAviso(error ? { ok: false, texto: "Não foi possível salvar as preferências." } : { ok: true, texto: "Preferências salvas." });
   }
 
+  const [expandidas, setExpandidas] = useState<Set<string>>(new Set());
+  const alternar = (id: string) => setExpandidas(e => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const [ignorando, setIgnorando] = useState<string | null>(null);
+  async function ignorarSugestao(s: Sugestao, ignorar: boolean) {
+    setIgnorando(s.id);
+    filaSugestao.descarregar();
+    const res = await fetchAdmin("/api/resumos/ignorar", { id: s.id, ignorar }).catch(() => null);
+    const j = res ? await res.json().catch(() => ({})) : {};
+    if (res?.ok) {
+      setSugestoes(ss => ss.map(x => (x.id === s.id ? { ...x, status: j.status, erro: null } : x)));
+      if (ignorar) setExpandidas(e => { const n = new Set(e); n.delete(s.id); return n; });
+      setAviso({ ok: true, texto: ignorar ? "Sugestão ignorada. Ela não vai para o Produto." : "A sugestão voltou para os pendentes." });
+    } else setAviso({ ok: false, texto: j.error ?? "Não foi possível salvar agora." });
+    setIgnorando(null);
+  }
+
   const [enviando, setEnviando] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<string | null>(null);
   async function enviarProduto(s: Sugestao) {
@@ -259,7 +275,10 @@ export default function Resumos() {
               {(!r.codigo_central || r.codigo_pelo_nome) && <Etiqueta ok={false} sim="" nao={r.codigo_central ? "Confira a central" : "Falta a central"} />}
               <Etiqueta ok={r.no_pipe} sim="No Pipe" nao="Falta o Pipe" />
               <Etiqueta ok={!!r.enviado_cliente_em} sim="Enviado ao cliente" nao="Falta enviar ao cliente" />
-              {ss.length > 0 && <Etiqueta ok={!ss.some(precisaOk)} sim={ss.every(s => s.status === "enviada") ? `${ss.length} sugestão(ões) enviada(s)` : "Sugestões na fila do Produto"} nao={`${ss.filter(precisaOk).length} sugestão(ões) para o Produto`} />}
+              {ss.some(s => s.status !== "descartada") && (() => {
+                const ativas = ss.filter(s => s.status !== "descartada");
+                return <Etiqueta ok={!ativas.some(precisaOk)} sim={ativas.every(s => s.status === "enviada") ? `${ativas.length} sugestão(ões) enviada(s)` : "Sugestões na fila do Produto"} nao={`${ativas.filter(precisaOk).length} sugestão(ões) para o Produto`} />;
+              })()}
             </span>
           </span>
         </button>
@@ -320,16 +339,24 @@ export default function Resumos() {
           <h2 className="font-medium text-gray-900">Sugestões para o Produto ({ss.length})</h2>
           {ss.length === 0 && <p className="text-sm text-gray-500">Nenhum pedido do cliente nesta reunião.</p>}
           {ss.map((s, i) => {
-            const travada = s.status !== "pendente" && s.status !== "falhou";
+            const travada = s.status !== "pendente" && s.status !== "falhou"; // inclui ignorada: volte a considerar para editar
             // "enviando" há mais de 2 min: a gravação na fila foi interrompida e pode ser repetida.
             const interrompida = s.status === "enviando" && (!s.na_fila_em || Date.now() - new Date(s.na_fila_em).getTime() > 120_000);
             // Na fila há mais de 2 horas: as tarefas de envio podem estar paradas.
             const filaParada = s.status === "fila" && !!s.na_fila_em && Date.now() - new Date(s.na_fila_em).getTime() > 2 * 3600_000;
             return (
-              <div key={s.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong className="text-sm text-gray-900">Sugestão {i + 1}</strong>
-                  {s.status === "enviada"
+              <div key={s.id} className={`rounded-xl border border-slate-200 ${s.status === "descartada" ? "opacity-70" : ""}`}>
+                <button type="button" onClick={() => alternar(s.id)} aria-expanded={expandidas.has(s.id)}
+                  className="w-full flex items-center gap-3 p-4 text-left">
+                  <span className={`text-gray-400 transition-transform ${expandidas.has(s.id) ? "rotate-90" : ""}`} aria-hidden="true">▸</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs text-gray-500">Sugestão {i + 1}{s.tipo ? ` · ${s.tipo}` : ""}</span>
+                    <span className={`block text-sm font-medium text-gray-900 ${expandidas.has(s.id) ? "" : "truncate"}`}>{s.pedido || "Sem pedido"}</span>
+                  </span>
+                  <span className="shrink-0">
+                  {s.status === "descartada"
+                    ? <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">Ignorada</span>
+                    : s.status === "enviada"
                     ? <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Enviada ao Produto {s.enviada_em ? `em ${fmtData(s.enviada_em)}` : ""}</span>
                     : s.status === "fila"
                       ? <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">Na fila do Produto {s.na_fila_em ? `desde ${fmtData(s.na_fila_em)}` : ""}</span>
@@ -338,7 +365,10 @@ export default function Resumos() {
                         : s.status === "enviando"
                           ? <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">{interrompida ? "Gravação interrompida" : "Colocando na fila..."}</span>
                           : <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">Aguardando seu OK</span>}
-                </div>
+                  </span>
+                </button>
+                {expandidas.has(s.id) && (
+                <div className="px-4 pb-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <label className="text-xs text-gray-500">Tipo<select disabled={travada} className={`${CAMPO} mt-1`} value={s.tipo ?? ""} onChange={e => mudarSugestao(s.id, { tipo: e.target.value })}>{TIPOS.map(t => <option key={t}>{t}</option>)}</select></label>
                   <label className="text-xs text-gray-500">Quem pede<select disabled={travada} className={`${CAMPO} mt-1`} value={s.quem_pede} onChange={e => mudarSugestao(s.id, { quem_pede: e.target.value })}>{QUEM.map(t => <option key={t}>{t}</option>)}</select></label>
@@ -357,9 +387,19 @@ export default function Resumos() {
                     </button>
                   )}
                   <Copiar texto={`Pedido: ${s.pedido ?? ""}\n\nMotivo: ${s.motivo ?? ""}`} rotulo="Copiar pedido e motivo" />
+                  {(s.status === "pendente" || s.status === "falhou") && (
+                    <button type="button" className={BOTAO_SECUNDARIO} disabled={ignorando === s.id} onClick={() => ignorarSugestao(s, true)}
+                      title="Não mandar ao Produto e tirar dos pendentes">{ignorando === s.id ? "Salvando..." : "Ignorar sugestão"}</button>
+                  )}
+                  {s.status === "descartada" && (
+                    <button type="button" className={BOTAO_SECUNDARIO} disabled={ignorando === s.id} onClick={() => ignorarSugestao(s, false)}>
+                      {ignorando === s.id ? "Salvando..." : "Voltar a considerar"}</button>
+                  )}
                 </div>
                 {s.status === "falhou" && <p className="text-xs text-red-700">O formulário recusou: {s.erro || "sem detalhes"}. Corrija se precisar e clique em Tentar de novo.</p>}
                 {filaParada && <p className="text-xs text-amber-700">Está na fila há mais de 2 horas. As tarefas de envio podem estar paradas: avise o Augusto.</p>}
+                </div>
+                )}
               </div>
             );
           })}
