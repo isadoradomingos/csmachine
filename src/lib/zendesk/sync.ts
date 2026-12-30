@@ -1,4 +1,4 @@
-// Traz os tickets do Zendesk para o Health Score. Só leitura, e só número, organização, situação e datas:
+// Traz os tickets do Zendesk para o Health Score. Só leitura, e só número, organização, grupo, situação e datas:
 // assunto, conversa e dados de quem abriu nunca são guardados (db/zendesk_tickets.sql).
 
 import "server-only";
@@ -7,6 +7,8 @@ import { lerZendesk } from "@/lib/zendesk/client";
 import { varrer, type Leitura, type PaginaZendesk, type TicketZendesk } from "@/lib/zendesk/varredura";
 
 const INICIO = "2026-09-01T03:00:00Z"; // três meses completos antes de dezembro
+/** O grupo do Suporte Técnico. É o único que conta no Health Score: mensagens em massa, CS e jurídico ficam de fora. */
+export const GRUPO_SUPORTE = 53435252801179;
 const PRAZO_MS = 130_000;
 const ORG_VALE_MS = 7 * 86_400_000;
 
@@ -37,7 +39,7 @@ async function atualizarOrganizacoes(ids: number[]) {
 async function gravar(tickets: TicketZendesk[]) {
   await atualizarOrganizacoes([...new Set(tickets.map(t => t.organization_id).filter((i): i is number => i != null))]);
   falha("gravar os tickets", (await supabaseAdmin.from("zendesk_tickets").upsert(tickets.map(t => ({
-    id: t.id, organizacao_id: t.organization_id, status: t.status, criado_em: t.created_at, atualizado_em: t.updated_at,
+    id: t.id, organizacao_id: t.organization_id, grupo_id: t.group_id, status: t.status, criado_em: t.created_at, atualizado_em: t.updated_at,
   })))).error);
 }
 

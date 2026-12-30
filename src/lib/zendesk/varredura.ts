@@ -1,7 +1,7 @@
 // Percorre os tickets do Zendesk do atualizado mais recente para o mais antigo, até onde a última leitura parou.
 // Não conhece banco nem rede: recebe as funções prontas, para poder ser testado sozinho.
 
-export type TicketZendesk = { id: number; organization_id: number | null; status: string; created_at: string; updated_at: string };
+export type TicketZendesk = { id: number; organization_id: number | null; group_id: number | null; status: string; created_at: string; updated_at: string };
 export type PaginaZendesk = { tickets: TicketZendesk[]; meta: { has_more: boolean; after_cursor: string | null } };
 export type Leitura = { lido_ate: string | null; cursor: string | null; parar_em: string | null; comecou_em: string | null; terminou_em: string | null };
 

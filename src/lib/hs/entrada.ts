@@ -53,14 +53,16 @@ export function montarEntrada(d: DadosHS, referencia: string, modo: ModoPerdidas
     if (!codigo || sim(b.bandeira_interna) || !["Ativa", "Suspensa"].includes(texto(b.status_bandeira))) continue;
     const operacao = operacaoDe(b.tipo_bandeira_servico), empresas: number[] = [];
     const mensal = meses.map((mes): MesHS => {
-      const c = cobranca.get(`${chave}|${mes}`), p = pessoas.get(`${chave}|${mes}`), solicitadas = numero(c?.totais);
-      if (!c || !solicitadas) return { finalizadas: null, canceladas: null, motoristas: null, passageiros: null };
+      const c = cobranca.get(`${chave}|${mes}`), p = pessoas.get(`${chave}|${mes}`), daCobranca = numero(c?.totais);
+      // Central que não é cobrada direto vem zerada na cobrança: vale a contagem das solicitações
+      const v = daCobranca ? c : p, solicitadas = numero(v?.totais);
+      if (!v || !solicitadas) return { finalizadas: null, canceladas: null, motoristas: null, passageiros: null };
       // Em Entregas, cada parada adicional conta como uma entrega feita
-      const finalizadas = (numero(c.finalizadas) ?? 0) + (operacao === "Entregas" ? numero(c.paradas) ?? 0 : 0);
+      const finalizadas = (numero(v.finalizadas) ?? 0) + (operacao === "Entregas" ? numero(v.paradas) ?? 0 : 0);
       empresas.push(numero(p?.empresas) ?? 0);
       return {
         finalizadas, motoristas: numero(p?.motoristas) ?? 0, passageiros: numero(p?.passageiros) ?? 0,
-        ...(modo === "planilha" ? { canceladas: solicitadas - finalizadas } : { canceladas: numero(c.perdidas) ?? 0, solicitadas }),
+        ...(modo === "planilha" ? { canceladas: solicitadas - finalizadas } : { canceladas: numero(v.perdidas) ?? solicitadas - finalizadas, solicitadas }),
       };
     });
     const ativacao = texto(b.data_ativacao).slice(0, 10) || null;
