@@ -9,6 +9,7 @@ import { supabase, usuarioAtual } from "@/lib/supabase";
 // - edicao:   + edita dados do cliente, observações, responsável e qualquer contato
 // Admin e quem tem carteira sempre têm "edicao".
 // Todos veem todas as centrais; mexer, só na própria carteira (admin, em todas).
+// Filial sem CSM: quem mexe é o CSM da principal da rede (db/filiais_da_rede.sql).
 // A regra de verdade fica no banco (função nivel_acesso + políticas); aqui só escondemos botões.
 export type NivelAcesso = "consulta" | "registro" | "edicao";
 
@@ -18,7 +19,7 @@ export const NIVEIS: { valor: NivelAcesso; rotulo: string; descricao: string }[]
   { valor: "edicao", rotulo: "Edição", descricao: "Registro + edita dados e responsável do cliente" },
 ];
 
-export function usePermissao() {
+export function usePermissao(csmDaRede: string | null = null) {
   const [nivel, setNivel] = useState<NivelAcesso | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [ehAdmin, setEhAdmin] = useState(false);
@@ -38,7 +39,7 @@ export function usePermissao() {
   }, []);
 
   /** O cliente é da carteira de quem está logado, ou quem está logado é admin. */
-  const podeMexer = (cliente: { csm_id?: string | null } | null) => ehAdmin || (!!userId && cliente?.csm_id === userId);
+  const podeMexer = (cliente: { csm_id?: string | null } | null) => ehAdmin || (!!userId && (cliente?.csm_id || (cliente && csmDaRede)) === userId);
 
   return {
     userId,

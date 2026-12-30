@@ -234,7 +234,8 @@ function ContactNote({ note }: { note: string }) {
 export default function ClientPage() {
   const router = useRouter();
   const [client, setClient] = useState<Client | null>(null);
-  const permissao = usePermissao();
+  const [csmRede, setCsmRede] = useState<{ id: string; nome: string } | null>(null);
+  const permissao = usePermissao(csmRede?.id);
   const userId = permissao.userId, podeRegistrar = permissao.podeRegistrar(client), podeEditar = permissao.podeEditar(client);
   // Quem só registra pode mexer apenas nos contatos que ele mesmo registrou.
   const podeMexerNoContato = (c: Contact) => podeEditar || (podeRegistrar && !!userId && c.user_id === userId);
@@ -403,10 +404,11 @@ export default function ClientPage() {
       const user = await usuarioAtual();
       if (!user) { router.push("/login"); return; }
 
-      const [{ data: client }, { data: rolesCarteira }, { data: perfis }] = await Promise.all([
+      const [{ data: client }, { data: rolesCarteira }, { data: perfis }, { data: idCsmRede }] = await Promise.all([
         supabase.from("clients").select("*").eq("id", id).single(),
         supabase.from("user_roles").select("user_id").eq("role", "csm"),
         supabase.from("profiles").select("id, full_name").order("full_name"),
+        supabase.rpc("csm_da_rede", { cliente: id }),
         loadContacts(),
         loadAudit(),
       ]);
@@ -421,6 +423,7 @@ export default function ClientPage() {
 
       const pessoas = (perfis ?? []) as { id: string; full_name: string }[];
       setCsm(pessoas.find(p => p.id === client.csm_id) ?? null);
+      setCsmRede(idCsmRede ? { id: idCsmRede as string, nome: pessoas.find(p => p.id === idCsmRede)?.full_name ?? "—" } : null);
 
       // Lista de quem tem carteira (papel csm), para o dropdown de reatribuição.
       // Usuários de outras áreas sem carteira não aparecem.
@@ -530,6 +533,8 @@ export default function ClientPage() {
       setClient({ ...client, ...updateObj, operacao: infoForm.operacao });
       await loadAudit();
       setEditandoInfo(false);
+    } else {
+      alert("Não foi possível salvar. Só administradores passam uma central para outra pessoa.");
     }
     setSalvandoInfo(false);
   }
@@ -716,7 +721,10 @@ export default function ClientPage() {
             <dl className="grid grid-cols-2 gap-4">
               <div>
                 <dt className="text-xs text-gray-400 mb-1">CSM Responsável</dt>
-                <dd className="text-sm font-medium text-gray-900">{csm?.full_name ?? "—"}</dd>
+                <dd className="text-sm font-medium text-gray-900">
+                  {csm?.full_name ?? csmRede?.nome ?? "—"}
+                  {!csm && csmRede && <span className="block text-xs font-normal text-gray-500">Cuida da principal da rede</span>}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-gray-400 mb-1">Cluster</dt>
