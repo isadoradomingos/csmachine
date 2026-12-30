@@ -219,6 +219,7 @@ export default function PainelAdmin() {
             titulo="Painel de Gestão"
             descricao="Pessoas, permissões e importação de dados do CRM."
             acoes={<>
+              <button onClick={() => router.push("/admin/base")} className={BOTAO_SECUNDARIO}>Base de clientes</button>
               <button onClick={() => router.push("/admin/importar")} className={BOTAO_SECUNDARIO}>Atualizar carteira de clientes</button>
               <button onClick={() => router.push("/admin/health-score")} className={BOTAO_SECUNDARIO}>Atualizar health score</button>
             </>}

@@ -5,6 +5,7 @@ import { carregarClientes } from "@/lib/base";
 import { buscarClientes } from "@/lib/busca";
 import SeloBug from "@/components/SeloBug";
 import SeloMigrado from "@/components/SeloMigrado";
+import SeloSuspensa from "@/components/SeloSuspensa";
 import { useRouter } from "next/navigation";
 import { operacaoLabel } from "@/lib/labels";
 
@@ -67,6 +68,7 @@ export default function BuscaClientes() {
                     <p className="text-sm font-medium text-gray-900 truncate">
                       {c.marca}{c.bandeira ? <span className="text-gray-400 font-normal"> - {c.bandeira}</span> : ""}
                     </p>
+                    <SeloSuspensa bandeira={c.bandeira} />
                     <SeloMigrado bandeira={c.bandeira} />
                     <SeloBug bandeira={c.bandeira} />
                   </div>

@@ -8,6 +8,7 @@ import { operacaoLabel } from "@/lib/labels";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { SeletorPercepcao, EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 import Pagina, { TituloPagina, Abas, BOTAO, BOTAO_SECUNDARIO } from "@/components/Pagina";
+import SeloSuspensa from "@/components/SeloSuspensa";
 import BugsCentral from "@/components/BugsCentral";
 import AtlasCentral from "@/components/AtlasCentral";
 import { IconeBug } from "@/components/SeloBug";
@@ -634,6 +635,7 @@ export default function ClientPage() {
             }`}>
               {client.status ? client.status.charAt(0).toUpperCase() + client.status.slice(1) : "Sem status"}
             </span>
+            <SeloSuspensa bandeira={client.bandeira} />
             {client.carteira && (
                   <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                     client.carteira === "Carteirizado" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"

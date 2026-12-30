@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
   const user = data?.claims;
 
   // Estas rotas /api são chamadas pelo agendador da Vercel (sem login); elas mesmas exigem o CRON_SECRET ou a sessão.
-  const publicPaths = ["/login", "/auth/callback", "/api/sync-bugs", "/api/sync-migrados", "/api/agenda/sincronizar"];
+  const publicPaths = ["/login", "/auth/callback", "/api/sync-bugs", "/api/sync-migrados", "/api/sync-base", "/api/agenda/sincronizar"];
   const isPublic = publicPaths.some(p => request.nextUrl.pathname.startsWith(p));
 
   if (!user && !isPublic) {

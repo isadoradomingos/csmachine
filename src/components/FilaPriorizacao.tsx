@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { buscarTudo, carregarScores, scorePorCodigo } from "@/lib/base";
 import SeloBug from "@/components/SeloBug";
 import SeloMigrado from "@/components/SeloMigrado";
+import SeloSuspensa from "@/components/SeloSuspensa";
 import { EtiquetaPercepcao, type Percepcao } from "@/components/Percepcao";
 
 type ClienteCarteira = {
@@ -186,6 +187,7 @@ export function FilaPriorizacao({ clientes, onAbrirCliente, onContarCriticos }: 
                           {item.score !== null ? `${Math.round(item.score)} · ` : ""}{ROTULO_BANDA[item.banda]}
                         </span>
                         {item.percepcao && <EtiquetaPercepcao value={item.percepcao} />}
+                        <SeloSuspensa bandeira={item.bandeira} />
                         <SeloMigrado bandeira={item.bandeira} />
                         <SeloBug bandeira={item.bandeira} />
                         {item.divergente && (

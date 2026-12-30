@@ -14,6 +14,7 @@ import ExportarClientes from "@/components/ExportarClientes";
 import { gerarCsvEnvio, baixarCsv } from "@/lib/exportacao";
 import SeloBug from "@/components/SeloBug";
 import SeloMigrado from "@/components/SeloMigrado";
+import SeloSuspensa from "@/components/SeloSuspensa";
 import { FilaPriorizacao } from "@/components/FilaPriorizacao";
 import { EVENTO_IR_INICIO } from "@/components/MenuLateral";
 import Pagina, { TituloPagina, Abas } from "@/components/Pagina";
@@ -506,6 +507,7 @@ function DashboardInner() {
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${operacaoColor[c.operacao] ?? "bg-gray-100 text-gray-600"}`}>
                           {operacaoLabel(c.operacao)}
                         </span>
+                        <SeloSuspensa bandeira={c.bandeira} />
                         <SeloMigrado bandeira={c.bandeira} />
                         <SeloBug bandeira={c.bandeira} />
                       </div>
@@ -621,6 +623,7 @@ function DashboardInner() {
                     <div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <p className="font-medium text-gray-900 text-sm">{c.marca}</p>
+                        <SeloSuspensa bandeira={c.bandeira} />
                         <SeloMigrado bandeira={c.bandeira} />
                         <SeloBug bandeira={c.bandeira} />
                       </div>
@@ -657,6 +660,7 @@ function DashboardInner() {
                     <div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <p className="font-medium text-gray-900 text-sm">{c.marca}</p>
+                        <SeloSuspensa bandeira={c.bandeira} />
                         <SeloMigrado bandeira={c.bandeira} />
                         <SeloBug bandeira={c.bandeira} />
                       </div>
