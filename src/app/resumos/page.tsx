@@ -21,12 +21,16 @@ type Resumo = {
 };
 type Sugestao = {
   id: string; resumo_id: string; tipo: string | null; pedido: string | null; motivo: string | null; operacao: string | null;
-  codigo_central: string | null; quem_pede: string; status: string; enviada_em: string | null;
+  codigo_central: string | null; quem_pede: string; status: string; enviada_em: string | null; na_fila_em?: string | null; erro?: string | null;
 };
 type DaEquipe = { id: string; user_id: string; data_reuniao: string | null; titulo: string | null; cliente: string | null; codigo_central: string | null; pipe: string | null };
 type Preferencias = { compartilhar: boolean; discord: string; link_tarefa: string };
 type Regra = { chave: string; valor: string; descricao: string };
 type Aba = "pendentes" | "historico" | "equipe" | "regras" | "config";
+
+// Sugestão que ainda depende do analista: sem OK, recusada pelo formulário ou gravação interrompida.
+const precisaOk = (s: Sugestao) => s.status === "pendente" || s.status === "falhou" ||
+  (s.status === "enviando" && (!s.na_fila_em || Date.now() - new Date(s.na_fila_em).getTime() > 120_000));
 
 const TIPOS = ["Sugestão de melhoria", "Nova funcionalidade"];
 const QUEM = ["Cliente", "Lead", "Parceiros ou fornecedores", "Interno (Gaudium)"];
@@ -179,7 +183,7 @@ export default function Resumos() {
 
   const sugestoesDe = useCallback((id: string) => sugestoes.filter(s => s.resumo_id === id), [sugestoes]);
   const pendente = useCallback((r: Resumo) =>
-    !r.no_pipe || !r.enviado_cliente_em || sugestoesDe(r.id).some(s => s.status !== "enviada"), [sugestoesDe]);
+    !r.no_pipe || !r.enviado_cliente_em || sugestoesDe(r.id).some(precisaOk), [sugestoesDe]);
 
   const listaPendentes = resumos.filter(pendente);
   const meses = useMemo(() => [...new Set(resumos.map(r => mesDe(r.data_reuniao)).filter(Boolean))].sort().reverse(), [resumos]);
@@ -231,8 +235,13 @@ export default function Resumos() {
     await new Promise(r => setTimeout(r, 800));
     const res = await fetchAdmin("/api/resumos/produto", { id: s.id }).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
-    if (res?.ok) { setSugestoes(ss => ss.map(x => (x.id === s.id ? { ...x, status: "enviada", enviada_em: new Date().toISOString() } : x))); setAviso({ ok: true, texto: "Sugestão registrada no formulário do Produto." }); }
-    else setAviso({ ok: false, texto: j.error ?? "Não foi possível enviar ao Produto." });
+    if (res?.ok) {
+      setSugestoes(ss => ss.map(x => (x.id === s.id ? { ...x, status: "fila", na_fila_em: j.na_fila_em ?? new Date().toISOString(), erro: null } : x)));
+      setAviso({ ok: true, texto: "Na fila do Produto. O envio ao formulário acontece na próxima rodada (até 30 minutos em horário comercial)." });
+    } else {
+      if (res?.status === 409 && j.conectar) setPrecisaConectar(true);
+      setAviso({ ok: false, texto: j.error ?? "Não foi possível colocar na fila. A sugestão continua pendente." });
+    }
     setEnviando(null);
   }
 
@@ -250,7 +259,7 @@ export default function Resumos() {
               {(!r.codigo_central || r.codigo_pelo_nome) && <Etiqueta ok={false} sim="" nao={r.codigo_central ? "Confira a central" : "Falta a central"} />}
               <Etiqueta ok={r.no_pipe} sim="No Pipe" nao="Falta o Pipe" />
               <Etiqueta ok={!!r.enviado_cliente_em} sim="Enviado ao cliente" nao="Falta enviar ao cliente" />
-              {ss.length > 0 && <Etiqueta ok={ss.every(s => s.status === "enviada")} sim={`${ss.length} sugestão(ões) enviada(s)`} nao={`${ss.filter(s => s.status !== "enviada").length} sugestão(ões) para o Produto`} />}
+              {ss.length > 0 && <Etiqueta ok={!ss.some(precisaOk)} sim={ss.every(s => s.status === "enviada") ? `${ss.length} sugestão(ões) enviada(s)` : "Sugestões na fila do Produto"} nao={`${ss.filter(precisaOk).length} sugestão(ões) para o Produto`} />}
             </span>
           </span>
         </button>
@@ -311,18 +320,24 @@ export default function Resumos() {
           <h2 className="font-medium text-gray-900">Sugestões para o Produto ({ss.length})</h2>
           {ss.length === 0 && <p className="text-sm text-gray-500">Nenhum pedido do cliente nesta reunião.</p>}
           {ss.map((s, i) => {
-            const travada = s.status !== "pendente";
-            // "enviando" há mais de 2 min: o envio foi interrompido no meio e pode ser repetido.
-            const interrompida = s.status === "enviando" && (!s.enviada_em || Date.now() - new Date(s.enviada_em).getTime() > 120_000);
+            const travada = s.status !== "pendente" && s.status !== "falhou";
+            // "enviando" há mais de 2 min: a gravação na fila foi interrompida e pode ser repetida.
+            const interrompida = s.status === "enviando" && (!s.na_fila_em || Date.now() - new Date(s.na_fila_em).getTime() > 120_000);
+            // Na fila há mais de 2 horas: as tarefas de envio podem estar paradas.
+            const filaParada = s.status === "fila" && !!s.na_fila_em && Date.now() - new Date(s.na_fila_em).getTime() > 2 * 3600_000;
             return (
               <div key={s.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="text-sm text-gray-900">Sugestão {i + 1}</strong>
                   {s.status === "enviada"
                     ? <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Enviada ao Produto {s.enviada_em ? `em ${fmtData(s.enviada_em)}` : ""}</span>
-                    : s.status === "enviando"
-                      ? <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">{interrompida ? "Envio interrompido" : "Enviando..."}</span>
-                      : <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">Aguardando seu OK</span>}
+                    : s.status === "fila"
+                      ? <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">Na fila do Produto {s.na_fila_em ? `desde ${fmtData(s.na_fila_em)}` : ""}</span>
+                      : s.status === "falhou"
+                        ? <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">Falhou no envio</span>
+                        : s.status === "enviando"
+                          ? <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">{interrompida ? "Gravação interrompida" : "Colocando na fila..."}</span>
+                          : <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">Aguardando seu OK</span>}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <label className="text-xs text-gray-500">Tipo<select disabled={travada} className={`${CAMPO} mt-1`} value={s.tipo ?? ""} onChange={e => mudarSugestao(s.id, { tipo: e.target.value })}>{TIPOS.map(t => <option key={t}>{t}</option>)}</select></label>
@@ -335,23 +350,20 @@ export default function Resumos() {
                 <label className="block text-xs text-gray-500">Motivo<textarea disabled={travada} rows={5} className={`${CAMPO} mt-1`} value={s.motivo ?? ""} onChange={e => mudarSugestao(s.id, { motivo: e.target.value })} /></label>
                 <Contador n={(s.motivo ?? "").length} max={2000} />
                 <div className="flex flex-wrap gap-2">
-                  {!travada && (
+                  {(!travada || interrompida) && (
                     <button type="button" className={BOTAO} disabled={enviando === s.id} onClick={() => enviarProduto(s)}>
-                      {enviando === s.id ? "Enviando..." : confirmar === s.id ? "Confirmar envio ao Produto" : "Enviar ao Produto"}
-                    </button>
-                  )}
-                  {interrompida && (
-                    <button type="button" className={BOTAO} disabled={enviando === s.id} onClick={() => enviarProduto(s)}>
-                      {enviando === s.id ? "Enviando..." : confirmar === s.id ? "Confirmar novo envio" : "Tentar enviar de novo"}
+                      {enviando === s.id ? "Colocando na fila..." : confirmar === s.id ? "Confirmar: colocar na fila"
+                        : s.status === "pendente" ? "Colocar na fila do Produto" : "Tentar de novo"}
                     </button>
                   )}
                   <Copiar texto={`Pedido: ${s.pedido ?? ""}\n\nMotivo: ${s.motivo ?? ""}`} rotulo="Copiar pedido e motivo" />
                 </div>
-                {interrompida && <p className="text-xs text-red-700">Antes de tentar de novo, vale conferir no quadro Requests - Geral se o pedido já não entrou, para não duplicar.</p>}
+                {s.status === "falhou" && <p className="text-xs text-red-700">O formulário recusou: {s.erro || "sem detalhes"}. Corrija se precisar e clique em Tentar de novo.</p>}
+                {filaParada && <p className="text-xs text-amber-700">Está na fila há mais de 2 horas. As tarefas de envio podem estar paradas: avise o Augusto.</p>}
               </div>
             );
           })}
-          {!pref.discord && ss.some(s => s.status === "pendente") && (
+          {!pref.discord && ss.some(s => s.status === "pendente" || s.status === "falhou") && (
             <p className="text-xs text-amber-700">Para enviar ao Produto, informe seu nome no Discord na aba Configurações (o formulário exige).</p>
           )}
         </section>

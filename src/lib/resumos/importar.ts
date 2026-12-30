@@ -32,14 +32,15 @@ async function usuariosPorEmail(): Promise<Map<string, string>> {
   return mapa;
 }
 
-export async function importarResumos(tokenCifrado: string): Promise<{ resumos: number; sugestoes: number; regras: Regra[] }> {
+export async function importarResumos(tokenCifrado: string): Promise<{ resumos: number; sugestoes: number; enviadas: number; regras: Regra[] }> {
   const planilha = process.env.RESUMOS_PLANILHA_ID;
   if (!planilha) throw new Error("RESUMOS_PLANILHA_ID não configurado");
 
-  const [linhasResumos, linhasSugestoes, linhasRegras] = await Promise.all([
+  const [linhasResumos, linhasSugestoes, linhasRegras, linhasEnviadas] = await Promise.all([
     lerPlanilha(tokenCifrado, planilha, "Resumos!A1:N"),
     lerPlanilha(tokenCifrado, planilha, "Sugestoes!A1:K"),
     lerPlanilha(tokenCifrado, planilha, "Regras!A1:C"),
+    lerPlanilha(tokenCifrado, planilha, "ProdutoEnviadas!A1:E").catch(() => [] as string[][]),
   ]);
   const usuarios = await usuariosPorEmail();
 
@@ -95,6 +96,20 @@ export async function importarResumos(tokenCifrado: string): Promise<{ resumos: 
     }
   }
 
+  // 3) resultado dos envios ao Produto feitos pela tarefa (só mexe em sugestões que estão "na fila" com aquele fila_id)
+  let enviadas = 0;
+  for (const c of porCabecalho(linhasEnviadas)) {
+    const filaId = c("fila_id"), status = c("status");
+    if (!/^[0-9a-f-]{36}$/i.test(filaId)) continue;
+    const em = Date.parse(c("em"));
+    const mudanca = status === "enviada"
+      ? { status: "enviada", enviada_em: Number.isNaN(em) ? new Date().toISOString() : new Date(em).toISOString(), monday_item_id: c("submission_id").slice(0, 100) || null, erro: null }
+      : status === "falhou" ? { status: "falhou", erro: (c("erro") || "O formulário recusou o envio.").slice(0, 500) } : null;
+    if (!mudanca) continue;
+    const { data: mudou } = await supabaseAdmin.from("resumos_sugestoes").update(mudanca).eq("fila_id", filaId).eq("status", "fila").select("id");
+    enviadas += mudou?.length ?? 0;
+  }
+
   const regras = porCabecalho(linhasRegras).map(c => ({ chave: c("chave"), valor: c("valor"), descricao: c("o que é") }));
-  return { resumos: novosResumos, sugestoes: novasSugestoes, regras };
+  return { resumos: novosResumos, sugestoes: novasSugestoes, enviadas, regras };
 }
