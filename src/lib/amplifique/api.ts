@@ -17,10 +17,20 @@ type Pagina = { data?: RespostaPesquisa[]; total?: number; pages?: number };
 
 const dataBr = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
+/** Aceita o token puro, com "Bearer" na frente ou dentro do endereço que a tela da Amplifique.me mostra. */
+function lerToken(): string {
+  const colado = process.env.AMPLIFIQUE_TOKEN?.trim().replace(/^["']|["']$/g, "");
+  if (!colado) throw new Error("Falta a variável AMPLIFIQUE_TOKEN no Vercel.");
+  const token = (/access_token=([^&\s]+)/.exec(colado)?.[1] ?? colado).replace(/^Bearer(\s|\+|%20)+/i, "");
+  if (/\.\.\.|…|\*|•/.test(token)) throw new Error("O token salvo no Vercel está cortado (tem \"...\" ou \"*\" no meio). Copie o valor inteiro e salve de novo.");
+  if (!/^[\x21-\x7e]+$/.test(token)) throw new Error("O token salvo no Vercel tem espaço ou caractere estranho no meio. Copie e salve de novo.");
+  return token;
+}
+
 /** Todas as respostas entre as duas datas. */
 export async function lerRespostas(inicio: Date, fim: Date): Promise<{ total: number; respostas: RespostaPesquisa[] }> {
-  const token = process.env.AMPLIFIQUE_TOKEN?.trim();
-  if (!token) throw new Error("Falta a variável AMPLIFIQUE_TOKEN no Vercel.");
+  const token = lerToken();
+  let autorizacao = token;
 
   const respostas = new Map<string, RespostaPesquisa>();
   let total = 0;
@@ -30,8 +40,14 @@ export async function lerRespostas(inicio: Date, fim: Date): Promise<{ total: nu
       start: dataBr(inicio), end: dataBr(fim), limit: String(POR_PAGINA), page: String(page),
       only_finalized: "all", include_survey: "true",
     }).toString();
-    const r = await fetch(url, { method: "POST", headers: { Authorization: token }, cache: "no-store", signal: AbortSignal.timeout(30_000) });
-    if (!r.ok) throw new Error(`A Amplifique.me respondeu ${r.status}${r.status === 401 || r.status === 403 ? ": o token não foi aceito" : ""}.`);
+    const pedir = () => fetch(url, { method: "POST", headers: { Authorization: autorizacao }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    let r = await pedir();
+    // A documentação mostra o token puro e também com "Bearer".
+    if (r.status === 401 && autorizacao === token) {
+      autorizacao = `Bearer ${token}`;
+      r = await pedir();
+    }
+    if (!r.ok) throw new Error(`A Amplifique.me respondeu ${r.status}${r.status === 401 || r.status === 403 ? `: o token não foi aceito (o valor salvo tem ${token.length} caracteres)` : ""}.`);
     const lida = (await r.json()) as Pagina;
     if (!Array.isArray(lida.data)) throw new Error(`Resposta inesperada da Amplifique.me (campos: ${Object.keys(lida).join(", ")}).`);
     lida.data.forEach(x => respostas.set(x._id, x));
