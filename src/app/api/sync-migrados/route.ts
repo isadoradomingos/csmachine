@@ -15,7 +15,7 @@ async function executar(soListar = false) {
     console.info(`[sync-migrados] ok clientes=${r.clientes} corridas=${r.corridas} cs=${r.cardsCs}${r.aviso ? ` aviso=${r.aviso}` : ""}`);
     return NextResponse.json({ ok: true, ...r });
   } catch (err) {
-    const msg = err instanceof Error ? err.message.slice(0, 400) : "Erro inesperado";
+    const msg = err instanceof Error ? err.message.slice(0, 1000) : "Erro inesperado";
     console.error(`[sync-migrados] falhou: ${msg}`);
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
